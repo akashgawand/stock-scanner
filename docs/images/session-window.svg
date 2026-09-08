@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470" role="img" aria-labelledby="t2 d2" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <title id="t2">The three-session window: which days the scanner searches</title>
+  <desc id="d2">A timeline of ten calendar days. Saturday, Sunday and an NSE exchange holiday are hatched out as non-sessions, because no daily candle exists for them. The three most recent completed sessions are highlighted in violet as the searched window; here they span six calendar days because the weekend and the holiday sit inside them. Today's candle is crossed out in amber and excluded until 16:00 IST, because it is not finished. Before 16:00 the window is the previous three completed sessions; after 16:00 today joins the window and the oldest session drops off. The session dates come from the Nifty 50 index itself, so exchange holidays are handled automatically.</desc>
+
+  <defs>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#94a3b8" stroke-width="1.4" stroke-opacity="0.4"/>
+    </pattern>
+    <marker id="amberArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#f59e0b"/>
+    </marker>
+  </defs>
+
+  <text x="36" y="32" font-size="19" font-weight="700" fill="#64748b">Which days get searched</text>
+  <text x="36" y="53" font-size="12" fill="#94a3b8">The window is the last three <tspan fill="#8b5cf6" font-weight="600">completed</tspan> NSE sessions &#8212; which is not the same thing as the last three calendar days.</text>
+
+  <!-- non-session bracket -->
+  <path d="M454 96 L454 90 L692 90 L692 96" fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-opacity="0.55"/>
+  <text x="573" y="84" font-size="9.5" fill="#94a3b8" text-anchor="middle">not a trading session &#8212; no candle exists</text>
+  <text x="819" y="84" font-size="9.5" font-weight="700" fill="#f59e0b" text-anchor="middle" letter-spacing="0.1em">TODAY</text>
+
+  <!-- ============ day cells ============ -->
+  <!-- earlier completed sessions -->
+  <g fill="none" stroke="#94a3b8" stroke-opacity="0.35">
+    <rect x="44" y="96" width="74" height="84" rx="8"/>
+    <rect x="126" y="96" width="74" height="84" rx="8"/>
+    <rect x="208" y="96" width="74" height="84" rx="8"/>
+  </g>
+  <!-- non-sessions -->
+  <g>
+    <rect x="454" y="96" width="74" height="84" rx="8" fill="url(#hatch)" stroke="#94a3b8" stroke-opacity="0.3" stroke-dasharray="4 3"/>
+    <rect x="536" y="96" width="74" height="84" rx="8" fill="url(#hatch)" stroke="#94a3b8" stroke-opacity="0.3" stroke-dasharray="4 3"/>
+    <rect x="618" y="96" width="74" height="84" rx="8" fill="url(#hatch)" stroke="#94a3b8" stroke-opacity="0.3" stroke-dasharray="4 3"/>
+  </g>
+  <!-- the searched window -->
+  <g fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.7" stroke-width="1.6">
+    <rect x="290" y="96" width="74" height="84" rx="8"/>
+    <rect x="372" y="96" width="74" height="84" rx="8"/>
+    <rect x="700" y="96" width="74" height="84" rx="8"/>
+  </g>
+  <!-- today -->
+  <rect x="782" y="96" width="74" height="84" rx="8" fill="#f59e0b" fill-opacity="0.10" stroke="#f59e0b" stroke-opacity="0.75" stroke-width="1.6" stroke-dasharray="5 3"/>
+  <g stroke="#f59e0b" stroke-width="1.6" stroke-opacity="0.5">
+    <line x1="789" y1="103" x2="849" y2="173"/>
+    <line x1="849" y1="103" x2="789" y2="173"/>
+  </g>
+
+  <!-- day-of-week -->
+  <g font-size="9.5" fill="#94a3b8" text-anchor="middle" letter-spacing="0.08em">
+    <text x="81" y="116">MON</text>
+    <text x="163" y="116">TUE</text>
+    <text x="245" y="116">WED</text>
+    <text x="327" y="116">THU</text>
+    <text x="409" y="116">FRI</text>
+    <text x="491" y="116">SAT</text>
+    <text x="573" y="116">SUN</text>
+    <text x="655" y="116">MON</text>
+    <text x="737" y="116">TUE</text>
+    <text x="819" y="116">WED</text>
+  </g>
+  <!-- dates -->
+  <g font-size="17" font-weight="700" text-anchor="middle">
+    <text x="81" y="143" fill="#94a3b8">3</text>
+    <text x="163" y="143" fill="#94a3b8">4</text>
+    <text x="245" y="143" fill="#94a3b8">5</text>
+    <text x="327" y="143" fill="#8b5cf6">6</text>
+    <text x="409" y="143" fill="#8b5cf6">7</text>
+    <text x="491" y="143" fill="#94a3b8" fill-opacity="0.55">8</text>
+    <text x="573" y="143" fill="#94a3b8" fill-opacity="0.55">9</text>
+    <text x="655" y="143" fill="#94a3b8" fill-opacity="0.55">10</text>
+    <text x="737" y="143" fill="#8b5cf6">11</text>
+    <text x="819" y="143" fill="#f59e0b">12</text>
+  </g>
+  <!-- status -->
+  <g font-size="8.5" text-anchor="middle" fill="#94a3b8">
+    <text x="81" y="163">earlier session</text>
+    <text x="163" y="163">earlier session</text>
+    <text x="245" y="163">earlier session</text>
+    <text x="327" y="163" fill="#8b5cf6" font-weight="700">SEARCHED</text>
+    <text x="409" y="163" fill="#8b5cf6" font-weight="700">SEARCHED</text>
+    <text x="491" y="163">weekend</text>
+    <text x="573" y="163">weekend</text>
+    <text x="655" y="163">NSE holiday</text>
+    <text x="737" y="163" fill="#8b5cf6" font-weight="700">SEARCHED</text>
+    <text x="819" y="163" fill="#f59e0b" font-weight="700">IN PROGRESS</text>
+  </g>
+
+  <!-- window bracket -->
+  <path d="M290 184 L290 190 L774 190 L774 184" fill="none" stroke="#8b5cf6" stroke-width="1.6" stroke-opacity="0.8"/>
+  <text x="532" y="207" font-size="11.5" font-weight="700" fill="#8b5cf6" text-anchor="middle">the 3-session window</text>
+  <text x="532" y="221" font-size="9.5" fill="#94a3b8" text-anchor="middle">3 sessions, yet 6 calendar days &#8212; the weekend and the holiday hold no candles</text>
+  <text x="819" y="207" font-size="9.5" fill="#f59e0b" text-anchor="middle">excluded until</text>
+  <text x="819" y="220" font-size="9.5" font-weight="700" fill="#f59e0b" text-anchor="middle">16:00 IST</text>
+
+  <!-- ============ the 16:00 threshold ============ -->
+  <g stroke="#f59e0b" stroke-width="1.2" stroke-opacity="0.5" stroke-dasharray="6 4">
+    <line x1="44" y1="240" x2="396" y2="240"/>
+    <line x1="556" y1="240" x2="856" y2="240"/>
+  </g>
+  <circle cx="420" cy="240" r="12" fill="none" stroke="#f59e0b" stroke-width="1.6"/>
+  <line x1="420" y1="240" x2="420" y2="232" stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="420" y1="240" x2="426" y2="240" stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round"/>
+  <text x="440" y="236" font-size="12.5" font-weight="700" fill="#f59e0b">16:00 IST</text>
+  <text x="440" y="250" font-size="9.5" fill="#94a3b8">the daily candle is final</text>
+
+  <path d="M406 250 C 372 264, 300 252, 254 260" fill="none" stroke="#f59e0b" stroke-width="1.3" stroke-opacity="0.7" marker-end="url(#amberArrow)"/>
+  <path d="M430 254 C 462 272, 570 258, 646 260" fill="none" stroke="#f59e0b" stroke-width="1.3" stroke-opacity="0.7" marker-end="url(#amberArrow)"/>
+
+  <!-- ============ branches ============ -->
+  <rect x="44" y="262" width="402" height="134" rx="10" fill="none" stroke="#94a3b8" stroke-opacity="0.28"/>
+  <circle cx="62" cy="284" r="4" fill="#f59e0b"/>
+  <text x="74" y="288" font-size="12" font-weight="700" fill="#64748b">BEFORE 16:00 IST</text>
+  <text x="62" y="312" font-size="10.5" fill="#94a3b8">Today's candle is still forming, so the scanner ignores it.</text>
+  <text x="62" y="328" font-size="10.5" fill="#94a3b8">The window is the previous three completed sessions.</text>
+  <g>
+    <rect x="62" y="344" width="66" height="26" rx="6" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.6"/>
+    <rect x="136" y="344" width="66" height="26" rx="6" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.6"/>
+    <rect x="210" y="344" width="66" height="26" rx="6" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.6"/>
+    <rect x="284" y="344" width="66" height="26" rx="6" fill="#f59e0b" fill-opacity="0.10" stroke="#f59e0b" stroke-opacity="0.6" stroke-dasharray="4 3"/>
+    <line x1="290" y1="350" x2="344" y2="364" stroke="#f59e0b" stroke-width="1.4" stroke-opacity="0.65"/>
+  </g>
+  <g font-size="10" font-weight="600" text-anchor="middle">
+    <text x="95" y="361" fill="#8b5cf6">Thu 6</text>
+    <text x="169" y="361" fill="#8b5cf6">Fri 7</text>
+    <text x="243" y="361" fill="#8b5cf6">Tue 11</text>
+    <text x="317" y="361" fill="#f59e0b">Wed 12</text>
+  </g>
+  <text x="62" y="387" font-size="9.5" fill="#94a3b8">searched: Thu 6 &#183; Fri 7 &#183; Tue 11</text>
+
+  <rect x="458" y="262" width="398" height="134" rx="10" fill="none" stroke="#94a3b8" stroke-opacity="0.28"/>
+  <circle cx="476" cy="284" r="4" fill="#10b981"/>
+  <text x="488" y="288" font-size="12" font-weight="700" fill="#64748b">AFTER 16:00 IST</text>
+  <text x="476" y="312" font-size="10.5" fill="#94a3b8">Today's candle is complete, so it joins the window</text>
+  <text x="476" y="328" font-size="10.5" fill="#94a3b8">and the oldest session drops off the back.</text>
+  <g>
+    <rect x="476" y="344" width="66" height="26" rx="6" fill="#94a3b8" fill-opacity="0.10" stroke="#94a3b8" stroke-opacity="0.4"/>
+    <line x1="482" y1="357" x2="536" y2="357" stroke="#94a3b8" stroke-width="1.4" stroke-opacity="0.7"/>
+    <rect x="550" y="344" width="66" height="26" rx="6" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.6"/>
+    <rect x="624" y="344" width="66" height="26" rx="6" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.6"/>
+    <rect x="698" y="344" width="66" height="26" rx="6" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.6"/>
+  </g>
+  <g font-size="10" font-weight="600" text-anchor="middle">
+    <text x="509" y="361" fill="#94a3b8">Thu 6</text>
+    <text x="583" y="361" fill="#8b5cf6">Fri 7</text>
+    <text x="657" y="361" fill="#8b5cf6">Tue 11</text>
+    <text x="731" y="361" fill="#8b5cf6">Wed 12</text>
+  </g>
+  <text x="476" y="387" font-size="9.5" fill="#94a3b8">searched: Fri 7 &#183; Tue 11 &#183; Wed 12</text>
+  <text x="776" y="387" font-size="9.5" fill="#94a3b8" text-anchor="end">Thu 6 falls out</text>
+
+  <!-- ============ note ============ -->
+  <rect x="44" y="410" width="812" height="46" rx="10" fill="#3b82f6" fill-opacity="0.08" stroke="#3b82f6" stroke-opacity="0.35"/>
+  <text x="450" y="430" font-size="10.5" font-weight="600" fill="#64748b" text-anchor="middle">The trading calendar comes from Nifty 50's own session dates &#8212; never from the server's calendar.</text>
+  <text x="450" y="446" font-size="10" fill="#94a3b8" text-anchor="middle">Exchange holidays and unscheduled closures are therefore handled automatically: there is no holiday list to maintain.</text>
+</svg>

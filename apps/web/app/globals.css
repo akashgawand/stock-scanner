@@ -1,0 +1,198 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 216 28% 96%;
+    --foreground: 224 32% 10%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 224 30% 11%;
+
+    --elevated: 216 30% 98%;
+    --elevated-foreground: 224 30% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 12% 12%;
+
+    --primary: 201 88% 42%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 266 44% 93%;
+    --secondary-foreground: 266 48% 27%;
+
+    --highlight: 267 72% 52%;
+    --highlight-foreground: 0 0% 100%;
+
+    --muted: 216 22% 92%;
+    --muted-foreground: 218 10% 40%;
+
+    --accent: 201 42% 91%;
+    --accent-foreground: 202 62% 24%;
+
+    --info: 201 88% 42%;
+    --info-foreground: 0 0% 100%;
+
+    --destructive: 0 72% 40%;
+    --destructive-foreground: 0 0% 100%;
+
+    --warning: 32 88% 34%;
+    --warning-foreground: 0 0% 100%;
+
+    --success: 162 62% 25%;
+    --success-foreground: 0 0% 100%;
+
+    --border: 216 16% 82%;
+    --input: 216 14% 72%;
+    --ring: 201 88% 42%;
+
+    --sidebar: 226 33% 8%;
+    --sidebar-foreground: 220 14% 94%;
+    --sidebar-muted: 216 11% 66%;
+    --sidebar-border: 223 22% 17%;
+    --sidebar-active: 196 92% 58%;
+
+    --chart-1: 196 92% 48%;
+    --chart-2: 267 72% 54%;
+    --chart-3: 154 58% 38%;
+    --chart-4: 38 88% 48%;
+    --chart-5: 0 72% 52%;
+
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 226 36% 6%;
+    --foreground: 216 20% 95%;
+
+    --card: 224 27% 9%;
+    --card-foreground: 216 20% 95%;
+
+    --elevated: 223 25% 12%;
+    --elevated-foreground: 216 20% 95%;
+
+    --popover: 223 25% 11%;
+    --popover-foreground: 216 20% 95%;
+
+    --primary: 196 92% 58%;
+    --primary-foreground: 226 45% 8%;
+
+    --secondary: 266 31% 20%;
+    --secondary-foreground: 267 76% 84%;
+
+    --highlight: 267 83% 66%;
+    --highlight-foreground: 226 45% 8%;
+
+    --muted: 223 19% 15%;
+    --muted-foreground: 216 11% 68%;
+
+    --accent: 200 35% 17%;
+    --accent-foreground: 195 72% 86%;
+
+    --info: 196 92% 58%;
+    --info-foreground: 226 45% 8%;
+
+    --destructive: 0 70% 68%;
+    --destructive-foreground: 0 40% 12%;
+
+    --warning: 38 88% 66%;
+    --warning-foreground: 32 60% 10%;
+
+    --success: 152 50% 62%;
+    --success-foreground: 152 50% 10%;
+
+    --border: 222 18% 21%;
+    --input: 219 17% 29%;
+    --ring: 196 92% 58%;
+
+    --sidebar: 229 40% 5%;
+    --sidebar-foreground: 216 20% 95%;
+    --sidebar-muted: 216 11% 66%;
+    --sidebar-border: 223 24% 15%;
+    --sidebar-active: 196 92% 61%;
+
+    --chart-1: 196 92% 58%;
+    --chart-2: 267 83% 66%;
+    --chart-3: 152 55% 58%;
+    --chart-4: 38 90% 62%;
+    --chart-5: 0 76% 66%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    /* The page body must never scroll sideways; wide tables scroll internally. */
+    overflow-x: hidden;
+    min-width: 320px;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family:
+      Inter,
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
+    font-feature-settings:
+      "rlig" 1,
+      "calt" 1;
+    text-rendering: optimizeLegibility;
+    letter-spacing: 0;
+  }
+
+  /* A visible focus ring on every interactive element, in both themes. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  /* Numeric columns line up when digits are tabular. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    @apply bg-primary/20 text-foreground;
+  }
+}
+
+@layer components {
+  /* Skip link: visible only once focused via keyboard. */
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground;
+  }
+
+  .workspace {
+    @apply mx-auto w-full max-w-[100rem] animate-workspace-in space-y-4 pb-4;
+  }
+
+  .data-surface {
+    @apply overflow-hidden rounded-lg border border-border/90 bg-card shadow-[0_8px_28px_hsl(var(--foreground)/0.035)];
+  }
+
+  .surface-panel {
+    @apply rounded-lg border border-border/90 bg-elevated text-elevated-foreground shadow-[0_8px_28px_hsl(var(--foreground)/0.035)];
+  }
+
+  .section-label {
+    @apply text-[0.6875rem] font-semibold uppercase text-muted-foreground;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

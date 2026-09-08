@@ -1,0 +1,30 @@
+{
+  "ema_reference.csv": {
+    "builder": "tests.fixtures.builders.ema_reference_series",
+    "bars": 60,
+    "proves": [
+      "TradingView EMA seed bar equals SMA(first length bars)",
+      "NaN warm-up before the seed bar",
+      "pandas.ewm(span=n, adjust=False) disagrees with tradingview_ema"
+    ]
+  },
+  "purple_setup_stock.csv": {
+    "builder": "tests.fixtures.builders.purple_setup_stock",
+    "bars": 1100,
+    "proves": [
+      "EMA 10/20/50/200/800 agree with an independent naive loop",
+      "a single bearish shock drives all three fast lanes outside their bands",
+      "the close stays above both the EMA 200 and the EMA 800",
+      "alpha over 248 stock bars is strictly positive",
+      "the newest session is returned as a match"
+    ]
+  },
+  "nifty_benchmark.csv": {
+    "builder": "tests.fixtures.builders.purple_setup_benchmark",
+    "bars": 1100,
+    "proves": [
+      "benchmark alignment onto the stock calendar",
+      "near-flat benchmark isolates stock outperformance"
+    ]
+  }
+}

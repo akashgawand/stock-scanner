@@ -1,0 +1,247 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="720" viewBox="0 0 900 720" role="img" aria-labelledby="t1 d1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <title id="t1">Anatomy of a purple setup: the four rules that must all be true on one daily candle</title>
+  <desc id="d1">A daily candlestick chart with one candle highlighted in violet, annotated with four rules. Rule 1: the candle is bearish, its close is below its open; a doji where open equals close does not qualify. Rule 2: at least two of the three fast lanes (distance from EMA 10, EMA 20 and EMA 50, each measured in percent) must sit strictly outside that lane's own 20-period Bollinger band of plus or minus two standard deviations. Rule 3: the candle's close must be above both EMA 200 and EMA 800. Rule 4: the stock's return over the last 248 trading bars must beat the Nifty 50's return over the same span. All four must hold on the same candle, and that candle must fall inside the last three completed NSE sessions.</desc>
+
+  <defs>
+    <marker id="arV" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8b5cf6"/>
+    </marker>
+  </defs>
+
+  <!-- ===================== heading ===================== -->
+  <text x="36" y="32" font-size="19" font-weight="700" fill="#64748b">Anatomy of a purple setup</text>
+  <text x="36" y="53" font-size="12" fill="#94a3b8">Four independent conditions. They are not steps &#8212; every one of them is checked on the <tspan fill="#8b5cf6" font-weight="600">same daily candle</tspan>.</text>
+
+  <!-- ===================== RULE 3 &#183; price panel ===================== -->
+  <circle cx="44" cy="74" r="9" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.55"/>
+  <text x="44" y="78" font-size="11" font-weight="700" fill="#8b5cf6" text-anchor="middle">3</text>
+  <text x="60" y="78" font-size="11" font-weight="600" fill="#64748b" letter-spacing="0.06em">CLOSE ABOVE EMA 200 AND EMA 800</text>
+  <rect x="36" y="88" width="520" height="296" rx="10" fill="none" stroke="#94a3b8" stroke-opacity="0.28"/>
+
+  <!-- highlight halo behind the setup candle -->
+  <rect x="482" y="122" width="16" height="212" rx="5" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6" stroke-opacity="0.3"/>
+  <text x="490" y="106" font-size="10.5" font-weight="600" fill="#8b5cf6" text-anchor="middle">the setup candle</text>
+
+  <!-- wicks -->
+  <g stroke="#94a3b8" stroke-width="1.1" stroke-opacity="0.75">
+    <line x1="58" y1="275.4" x2="58" y2="289.4"/>
+    <line x1="70" y1="273.2" x2="70" y2="283.7"/>
+    <line x1="82" y1="273.2" x2="82" y2="281.4"/>
+    <line x1="94" y1="266.3" x2="94" y2="281.4"/>
+    <line x1="106" y1="264.6" x2="106" y2="276.3"/>
+    <line x1="118" y1="264.6" x2="118" y2="272.6"/>
+    <line x1="130" y1="257.3" x2="130" y2="272.6"/>
+    <line x1="142" y1="254.7" x2="142" y2="265.5"/>
+    <line x1="154" y1="254.7" x2="154" y2="264.9"/>
+    <line x1="166" y1="247.6" x2="166" y2="263.2"/>
+    <line x1="178" y1="242.8" x2="178" y2="255.8"/>
+    <line x1="190" y1="242.8" x2="190" y2="251.3"/>
+    <line x1="202" y1="235.1" x2="202" y2="253.0"/>
+    <line x1="214" y1="230.0" x2="214" y2="243.3"/>
+    <line x1="226" y1="230.0" x2="226" y2="239.3"/>
+    <line x1="238" y1="221.7" x2="238" y2="239.3"/>
+    <line x1="250" y1="216.9" x2="250" y2="231.7"/>
+    <line x1="262" y1="216.9" x2="262" y2="226.3"/>
+    <line x1="274" y1="208.4" x2="274" y2="226.3"/>
+    <line x1="286" y1="201.3" x2="286" y2="216.6"/>
+    <line x1="298" y1="201.3" x2="298" y2="213.2"/>
+    <line x1="310" y1="193.6" x2="310" y2="211.5"/>
+    <line x1="322" y1="187.9" x2="322" y2="201.8"/>
+    <line x1="334" y1="187.9" x2="334" y2="197.3"/>
+    <line x1="346" y1="179.1" x2="346" y2="199.0"/>
+    <line x1="358" y1="172.0" x2="358" y2="187.3"/>
+    <line x1="370" y1="172.0" x2="370" y2="181.9"/>
+    <line x1="382" y1="163.5" x2="382" y2="181.9"/>
+    <line x1="394" y1="156.1" x2="394" y2="173.4"/>
+    <line x1="406" y1="156.1" x2="406" y2="166.6"/>
+    <line x1="418" y1="145.8" x2="418" y2="166.6"/>
+    <line x1="430" y1="138.7" x2="430" y2="154.1"/>
+    <line x1="442" y1="138.7" x2="442" y2="150.7"/>
+    <line x1="454" y1="128.2" x2="454" y2="149.0"/>
+    <line x1="466" y1="130.5" x2="466" y2="143.9"/>
+    <line x1="478" y1="137.9" x2="478" y2="154.7"/>
+    <line x1="502" y1="160.6" x2="502" y2="171.7"/>
+    <line x1="514" y1="160.6" x2="514" y2="174.0"/>
+    <line x1="526" y1="160.6" x2="526" y2="174.0"/>
+  </g>
+  <line x1="490" y1="152.1" x2="490" y2="171.4" stroke="#8b5cf6" stroke-width="1.4"/>
+
+  <!-- bullish bodies -->
+  <g fill="#10b981">
+    <rect x="54.5" y="280.8" width="7" height="4.0" rx="1"/>
+    <rect x="66.5" y="276.3" width="7" height="4.5" rx="1"/>
+    <rect x="90.5" y="271.7" width="7" height="6.8" rx="1"/>
+    <rect x="102.5" y="267.8" width="7" height="4.0" rx="1"/>
+    <rect x="126.5" y="262.7" width="7" height="7.1" rx="1"/>
+    <rect x="138.5" y="257.8" width="7" height="4.8" rx="1"/>
+    <rect x="162.5" y="253.0" width="7" height="7.4" rx="1"/>
+    <rect x="174.5" y="245.9" width="7" height="7.1" rx="1"/>
+    <rect x="198.5" y="240.5" width="7" height="8.0" rx="1"/>
+    <rect x="210.5" y="233.1" width="7" height="7.4" rx="1"/>
+    <rect x="234.5" y="227.1" width="7" height="9.4" rx="1"/>
+    <rect x="246.5" y="220.0" width="7" height="7.1" rx="1"/>
+    <rect x="270.5" y="213.8" width="7" height="9.7" rx="1"/>
+    <rect x="282.5" y="204.4" width="7" height="9.4" rx="1"/>
+    <rect x="306.5" y="199.0" width="7" height="9.7" rx="1"/>
+    <rect x="318.5" y="191.0" width="7" height="8.0" rx="1"/>
+    <rect x="342.5" y="184.5" width="7" height="9.9" rx="1"/>
+    <rect x="354.5" y="175.1" width="7" height="9.4" rx="1"/>
+    <rect x="378.5" y="168.9" width="7" height="10.2" rx="1"/>
+    <rect x="390.5" y="159.2" width="7" height="9.7" rx="1"/>
+    <rect x="414.5" y="151.2" width="7" height="12.5" rx="1"/>
+    <rect x="426.5" y="141.9" width="7" height="9.4" rx="1"/>
+    <rect x="450.5" y="133.6" width="7" height="12.5" rx="1"/>
+    <rect x="498.5" y="163.7" width="7" height="5.1" rx="1"/>
+    <rect x="522.5" y="166.0" width="7" height="5.1" rx="1"/>
+  </g>
+  <!-- bearish bodies -->
+  <g fill="#ef4444">
+    <rect x="78.5" y="276.3" width="7" height="2.3" rx="1"/>
+    <rect x="114.5" y="267.8" width="7" height="2.0" rx="1"/>
+    <rect x="150.5" y="257.8" width="7" height="2.6" rx="1"/>
+    <rect x="186.5" y="245.9" width="7" height="2.6" rx="1"/>
+    <rect x="222.5" y="233.1" width="7" height="3.4" rx="1"/>
+    <rect x="258.5" y="220.0" width="7" height="3.4" rx="1"/>
+    <rect x="294.5" y="204.4" width="7" height="4.3" rx="1"/>
+    <rect x="330.5" y="191.0" width="7" height="3.4" rx="1"/>
+    <rect x="366.5" y="175.1" width="7" height="4.0" rx="1"/>
+    <rect x="402.5" y="159.2" width="7" height="4.5" rx="1"/>
+    <rect x="438.5" y="141.9" width="7" height="4.3" rx="1"/>
+    <rect x="462.5" y="133.6" width="7" height="7.4" rx="1"/>
+    <rect x="474.5" y="141.0" width="7" height="10.8" rx="1"/>
+    <rect x="510.5" y="163.7" width="7" height="7.4" rx="1"/>
+  </g>
+  <!-- the setup candle -->
+  <rect x="485.5" y="155.2" width="9" height="13.6" rx="1.5" fill="#8b5cf6"/>
+  <line x1="490" y1="112" x2="490" y2="146" stroke="#8b5cf6" stroke-width="1.3" stroke-opacity="0.85" marker-end="url(#arV)"/>
+
+  <!-- slow EMAs -->
+  <polyline fill="none" stroke="#3b82f6" stroke-width="1.8" stroke-opacity="0.95" points="58,292.2 70,290.9 82,289.4 94,287.7 106,286.0 118,284.2 130,282.3 142,280.3 154,278.4 166,276.4 178,274.3 190,272.3 202,270.2 214,268.0 226,265.9 238,263.7 250,261.5 262,259.3 274,257.1 286,254.8 298,252.5 310,250.2 322,247.9 334,245.6 346,243.3 358,240.9 370,238.5 382,236.2 394,233.8 406,231.4 418,228.9 430,226.5 442,224.1 454,221.6 466,219.1 478,216.7 490,214.2 502,211.7 514,209.2 526,206.7"/>
+  <polyline fill="none" stroke="#3b82f6" stroke-width="1.8" stroke-opacity="0.7" stroke-dasharray="5 3" points="58,314.9 70,314.4 82,313.5 94,312.5 106,311.4 118,310.1 130,308.9 142,307.5 154,306.1 166,304.6 178,303.1 190,301.6 202,300.0 214,298.3 226,296.6 238,294.9 250,293.2 262,291.4 274,289.6 286,287.7 298,285.8 310,283.9 322,282.0 334,280.0 346,278.1 358,276.0 370,274.0 382,272.0 394,269.9 406,267.8 418,265.6 430,263.5 442,261.3 454,259.1 466,256.9 478,254.7 490,252.5 502,250.2 514,247.9 526,245.6"/>
+  <!-- rule 3 measurement -->
+  <line x1="490" y1="169" x2="490" y2="253" stroke="#8b5cf6" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.9"/>
+  <circle cx="490" cy="214.2" r="2.8" fill="#3b82f6"/>
+  <circle cx="490" cy="252.5" r="2.8" fill="#3b82f6"/>
+  <text x="484" y="196" font-size="9.5" fill="#94a3b8" text-anchor="end">close is above EMA 200</text>
+  <text x="484" y="210" font-size="9.5" fill="#94a3b8" text-anchor="end">and above EMA 800</text>
+
+  <!-- readout + legend -->
+  <text x="52" y="352" font-size="10.5" fill="#94a3b8">close <tspan fill="#8b5cf6" font-weight="600">139.40</tspan>  &#183;  EMA 200 = 126.10  &#183;  EMA 800 = 112.40</text>
+  <text x="52" y="367" font-size="9.5" fill="#94a3b8">both gaps positive &#8594; the long-term uptrend filter passes</text>
+  <rect x="380" y="345" width="9" height="9" rx="1.5" fill="#10b981"/>
+  <text x="394" y="353" font-size="9.5" fill="#94a3b8">close &gt; open</text>
+  <rect x="380" y="359" width="9" height="9" rx="1.5" fill="#ef4444"/>
+  <text x="394" y="367" font-size="9.5" fill="#94a3b8">close &lt; open</text>
+  <line x1="468" y1="349" x2="490" y2="349" stroke="#3b82f6" stroke-width="1.8"/>
+  <text x="496" y="353" font-size="9.5" fill="#94a3b8">EMA 200</text>
+  <line x1="468" y1="363" x2="490" y2="363" stroke="#3b82f6" stroke-width="1.8" stroke-opacity="0.7" stroke-dasharray="5 3"/>
+  <text x="496" y="367" font-size="9.5" fill="#94a3b8">EMA 800</text>
+
+  <!-- ===================== RULE 1 &#183; bearish candle ===================== -->
+  <circle cx="592" cy="74" r="9" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.55"/>
+  <text x="592" y="78" font-size="11" font-weight="700" fill="#8b5cf6" text-anchor="middle">1</text>
+  <text x="608" y="78" font-size="11" font-weight="600" fill="#64748b" letter-spacing="0.06em">THE CANDLE IS BEARISH</text>
+  <rect x="584" y="88" width="284" height="140" rx="10" fill="none" stroke="#94a3b8" stroke-opacity="0.28"/>
+
+  <line x1="622" y1="104" x2="622" y2="190" stroke="#ef4444" stroke-width="1.6"/>
+  <rect x="610" y="116" width="24" height="60" rx="2" fill="#ef4444"/>
+  <line x1="636" y1="116" x2="660" y2="116" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="666" y="120" font-size="10.5" fill="#94a3b8">open</text>
+  <line x1="636" y1="176" x2="660" y2="176" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="666" y="180" font-size="10.5" fill="#94a3b8">close</text>
+  <path d="M648 148 l3 3.5 l6.5 -8.5" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="664" y="152" font-size="12" font-weight="700" fill="#ef4444">close &lt; open</text>
+
+  <line x1="602" y1="196" x2="602" y2="216" stroke="#f59e0b" stroke-width="1.6"/>
+  <line x1="595" y1="206" x2="609" y2="206" stroke="#f59e0b" stroke-width="2.4"/>
+  <text x="618" y="203" font-size="9.5" fill="#94a3b8">a doji (open = close) is <tspan fill="#f59e0b" font-weight="600">not</tspan> bearish</text>
+  <text x="618" y="216" font-size="9.5" fill="#94a3b8">&#8212; the comparison is strict.</text>
+
+  <!-- ===================== RULE 4 &#183; beats Nifty 50 ===================== -->
+  <circle cx="592" cy="246" r="9" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.55"/>
+  <text x="592" y="250" font-size="11" font-weight="700" fill="#8b5cf6" text-anchor="middle">4</text>
+  <text x="608" y="250" font-size="11" font-weight="600" fill="#64748b" letter-spacing="0.06em">BEATS NIFTY 50 OVER 248 BARS</text>
+  <rect x="584" y="258" width="284" height="126" rx="10" fill="none" stroke="#94a3b8" stroke-opacity="0.28"/>
+
+  <path d="M604 338 L642 324 L676 328 L710 306 L744 296 L778 284 L804 274 L804 316 L778 319 L744 324 L710 328 L676 335 L642 333 L604 338 z" fill="#8b5cf6" fill-opacity="0.14"/>
+  <line x1="604" y1="338" x2="804" y2="338" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+  <text x="598" y="341" font-size="9.5" fill="#94a3b8" text-anchor="end">0%</text>
+  <polyline fill="none" stroke="#3b82f6" stroke-width="2" points="604,338 642,333 676,335 710,328 744,324 778,319 804,316"/>
+  <polyline fill="none" stroke="#8b5cf6" stroke-width="2.2" points="604,338 642,324 676,328 710,306 744,296 778,284 804,274"/>
+  <circle cx="604" cy="338" r="3.2" fill="#94a3b8"/>
+  <text x="810" y="277" font-size="10" font-weight="600" fill="#8b5cf6">stock</text>
+  <text x="810" y="319" font-size="10" font-weight="600" fill="#3b82f6">Nifty 50</text>
+  <text x="762" y="303" font-size="9.5" font-weight="600" fill="#8b5cf6" text-anchor="middle">alpha</text>
+  <line x1="604" y1="350" x2="655" y2="350" stroke="#94a3b8" stroke-width="1" stroke-opacity="0.5"/>
+  <line x1="753" y1="350" x2="804" y2="350" stroke="#94a3b8" stroke-width="1" stroke-opacity="0.5"/>
+  <line x1="604" y1="346" x2="604" y2="354" stroke="#94a3b8" stroke-width="1" stroke-opacity="0.5"/>
+  <line x1="804" y1="346" x2="804" y2="354" stroke="#94a3b8" stroke-width="1" stroke-opacity="0.5"/>
+  <text x="704" y="353" font-size="9.5" fill="#94a3b8" text-anchor="middle">248 daily bars</text>
+  <text x="604" y="371" font-size="9.5" fill="#94a3b8">alpha = stock return &#8722; Nifty return, and it must be <tspan fill="#10b981" font-weight="700">&gt; 0</tspan></text>
+
+  <!-- ===================== RULE 2 &#183; fast lanes ===================== -->
+  <circle cx="44" cy="414" r="9" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.55"/>
+  <text x="44" y="418" font-size="11" font-weight="700" fill="#8b5cf6" text-anchor="middle">2</text>
+  <text x="60" y="418" font-size="11" font-weight="600" fill="#64748b" letter-spacing="0.06em">AT LEAST 2 OF THE 3 FAST LANES OUTSIDE THEIR BANDS</text>
+  <rect x="36" y="424" width="832" height="192" rx="10" fill="none" stroke="#94a3b8" stroke-opacity="0.28"/>
+  <text x="52" y="448" font-size="10" fill="#94a3b8">Each lane measures <tspan fill="#64748b" font-weight="600">distance % = (close &#8722; EMA) &#247; EMA &#215; 100</tspan>, then compares it with that lane's own 20-period Bollinger band (&#177;2 population &#963;).</text>
+
+  <!-- band channels -->
+  <rect x="398.7" y="473" width="142.6" height="26" fill="#3b82f6" fill-opacity="0.10"/>
+  <rect x="355.3" y="505" width="229.4" height="26" fill="#3b82f6" fill-opacity="0.10"/>
+  <rect x="274.7" y="537" width="390.6" height="26" fill="#3b82f6" fill-opacity="0.10"/>
+  <g stroke="#3b82f6" stroke-width="1.2" stroke-opacity="0.55" stroke-dasharray="4 3">
+    <line x1="398.7" y1="473" x2="398.7" y2="499"/>
+    <line x1="541.3" y1="473" x2="541.3" y2="499"/>
+    <line x1="355.3" y1="505" x2="355.3" y2="531"/>
+    <line x1="584.7" y1="505" x2="584.7" y2="531"/>
+    <line x1="274.7" y1="537" x2="274.7" y2="563"/>
+    <line x1="665.3" y1="537" x2="665.3" y2="563"/>
+  </g>
+  <text x="398.7" y="469" font-size="9.5" fill="#3b82f6" text-anchor="middle">lower band &#8722;2&#963;</text>
+  <text x="541.3" y="469" font-size="9.5" fill="#3b82f6" text-anchor="middle">upper band +2&#963;</text>
+
+  <!-- bars -->
+  <rect x="470" y="479" width="99.2" height="14" rx="2" fill="#10b981"/>
+  <rect x="470" y="511" width="142.6" height="14" rx="2" fill="#10b981"/>
+  <rect x="470" y="543" width="153.5" height="14" rx="2" fill="#94a3b8" fill-opacity="0.75"/>
+  <text x="577" y="490" font-size="10" font-weight="600" fill="#10b981">+6.4%</text>
+  <text x="621" y="522" font-size="10" font-weight="600" fill="#10b981">+9.2%</text>
+  <text x="632" y="554" font-size="10" font-weight="600" fill="#94a3b8">+9.9%</text>
+
+  <!-- axis -->
+  <line x1="253" y1="574" x2="687" y2="574" stroke="#94a3b8" stroke-width="1" stroke-opacity="0.35"/>
+  <line x1="470" y1="462" x2="470" y2="578" stroke="#94a3b8" stroke-width="1" stroke-opacity="0.35" stroke-dasharray="3 3"/>
+  <g font-size="9.5" fill="#94a3b8" text-anchor="middle">
+    <text x="315" y="586">&#8722;10%</text>
+    <text x="392" y="586">&#8722;5%</text>
+    <text x="470" y="586">0</text>
+    <text x="548" y="586">+5%</text>
+    <text x="625" y="586">+10%</text>
+  </g>
+
+  <!-- lane labels + verdicts -->
+  <g font-size="12" font-weight="600" fill="#64748b">
+    <text x="52" y="490">EMA 10</text>
+    <text x="52" y="522">EMA 20</text>
+    <text x="52" y="554">EMA 50</text>
+  </g>
+  <g font-size="9.5" fill="#94a3b8">
+    <text x="118" y="490">band &#177;4.6%</text>
+    <text x="118" y="522">band &#177;7.4%</text>
+    <text x="118" y="554">band &#177;12.6%</text>
+  </g>
+  <rect x="700" y="476" width="156" height="20" rx="10" fill="#10b981" fill-opacity="0.15" stroke="#10b981" stroke-opacity="0.5"/>
+  <text x="778" y="490" font-size="10" font-weight="600" fill="#10b981" text-anchor="middle">outside &#8212; counts</text>
+  <rect x="700" y="508" width="156" height="20" rx="10" fill="#10b981" fill-opacity="0.15" stroke="#10b981" stroke-opacity="0.5"/>
+  <text x="778" y="522" font-size="10" font-weight="600" fill="#10b981" text-anchor="middle">outside &#8212; counts</text>
+  <rect x="700" y="540" width="156" height="20" rx="10" fill="#94a3b8" fill-opacity="0.14" stroke="#94a3b8" stroke-opacity="0.45"/>
+  <text x="778" y="554" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">inside &#8212; does not count</text>
+
+  <text x="52" y="604" font-size="11" fill="#94a3b8"><tspan fill="#10b981" font-weight="700">2 of the 3 lanes are outside &#8594; rule 2 passes.</tspan>  Either side counts, above or below. Touching the band is not enough &#8212; the distance must be strictly beyond it.</text>
+
+  <!-- ===================== footer ===================== -->
+  <rect x="36" y="644" width="832" height="52" rx="10" fill="#8b5cf6" fill-opacity="0.10" stroke="#8b5cf6" stroke-opacity="0.4"/>
+  <text x="452" y="668" font-size="12.5" font-weight="700" fill="#64748b" text-anchor="middle">All four rules must be true on the SAME candle.</text>
+  <text x="452" y="685" font-size="10.5" fill="#94a3b8" text-anchor="middle">A match is only reported if that candle also falls inside the last 3 completed NSE sessions &#8212; see the session-window diagram.</text>
+</svg>

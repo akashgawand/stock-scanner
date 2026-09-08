@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="684" viewBox="0 0 900 684" role="img" aria-labelledby="t3 d3" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <title id="t3">Scanner architecture: four layers, with the rule engine kept pure</title>
+  <desc id="d3">Four stacked layers. Top: the browser running the Next.js UI with its Dashboard, Watchlists, Results, Diagnostics, CSV import and Settings pages, talking to the backend over HTTP JSON. Next: the FastAPI service, a row of version-one routers above a row of services (instrument master, candle sync, scan orchestration, scheduler). Next: the scanner engine, drawn inside its own violet boundary, holding the indicators (TradingView-compatible EMA, distance percent, Bollinger) and the rule evaluation; it has zero dependencies on FastAPI, SQLAlchemy or Upstox, so the same code runs on live data, on CSV files and in unit tests, and it never opens a database connection. Bottom: the data layer, with PostgreSQL holding instruments, daily candles, watchlists, scan runs, scan results and the encrypted Upstox token that never leaves the backend, beside the MarketDataProvider interface and its two swappable implementations, CSV for offline use and Upstox for live data. The Upstox Market Data API sits outside the trust boundary on the right.</desc>
+
+  <defs>
+    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="a3b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3b82f6"/>
+    </marker>
+  </defs>
+
+  <text x="36" y="32" font-size="19" font-weight="700" fill="#64748b">How the layers fit together</text>
+  <text x="36" y="53" font-size="12" fill="#94a3b8">Dependencies only ever point <tspan fill="#64748b" font-weight="600">downwards</tspan>. The engine at the centre knows nothing about the machinery around it.</text>
+
+  <!-- trust boundary -->
+  <line x1="748" y1="76" x2="748" y2="620" stroke="#94a3b8" stroke-width="1.4" stroke-opacity="0.45" stroke-dasharray="7 5"/>
+  <text x="744" y="68" font-size="9.5" fill="#94a3b8" text-anchor="end">trust boundary &#183; everything to the left is your own code</text>
+
+  <!-- ===================== browser ===================== -->
+  <rect x="36" y="76" width="704" height="70" rx="10" fill="none" stroke="#94a3b8" stroke-opacity="0.3"/>
+  <text x="52" y="100" font-size="10" fill="#94a3b8" letter-spacing="0.1em">BROWSER</text>
+  <text x="52" y="120" font-size="12" font-weight="600" fill="#64748b">Next.js UI</text>
+  <text x="52" y="134" font-size="9.5" fill="#94a3b8">apps/web</text>
+  <g fill="#3b82f6" fill-opacity="0.10" stroke="#3b82f6" stroke-opacity="0.35">
+    <rect x="170" y="96" width="86" height="30" rx="8"/>
+    <rect x="264" y="96" width="86" height="30" rx="8"/>
+    <rect x="358" y="96" width="86" height="30" rx="8"/>
+    <rect x="452" y="96" width="86" height="30" rx="8"/>
+    <rect x="546" y="96" width="86" height="30" rx="8"/>
+    <rect x="640" y="96" width="86" height="30" rx="8"/>
+  </g>
+  <g font-size="10" fill="#94a3b8" text-anchor="middle">
+    <text x="213" y="115">Dashboard</text>
+    <text x="307" y="115">Watchlists</text>
+    <text x="401" y="115">Results</text>
+    <text x="495" y="115">Diagnostics</text>
+    <text x="589" y="115">CSV import</text>
+    <text x="683" y="115">Settings</text>
+  </g>
+
+  <line x1="120" y1="146" x2="120" y2="170" stroke="#94a3b8" stroke-width="1.4" stroke-opacity="0.7" marker-end="url(#a3)"/>
+  <text x="132" y="163" font-size="9.5" fill="#94a3b8">fetch() &#183; JSON over HTTP</text>
+
+  <!-- ===================== FastAPI ===================== -->
+  <rect x="36" y="172" width="704" height="120" rx="10" fill="none" stroke="#94a3b8" stroke-opacity="0.3"/>
+  <text x="52" y="194" font-size="10" fill="#94a3b8" letter-spacing="0.1em">FASTAPI SERVICE &#183; services/scanner</text>
+  <rect x="52" y="204" width="672" height="34" rx="8" fill="#3b82f6" fill-opacity="0.06" stroke="#3b82f6" stroke-opacity="0.28"/>
+  <text x="64" y="225" font-size="10" font-weight="600" fill="#64748b">routers</text>
+  <g fill="#3b82f6" fill-opacity="0.12" stroke="#3b82f6" stroke-opacity="0.3">
+    <rect x="124" y="209" width="88" height="24" rx="6"/>
+    <rect x="220" y="209" width="88" height="24" rx="6"/>
+    <rect x="316" y="209" width="88" height="24" rx="6"/>
+    <rect x="412" y="209" width="88" height="24" rx="6"/>
+    <rect x="508" y="209" width="88" height="24" rx="6"/>
+    <rect x="604" y="209" width="88" height="24" rx="6"/>
+  </g>
+  <g font-size="9.5" fill="#94a3b8" text-anchor="middle">
+    <text x="168" y="224">/instruments</text>
+    <text x="264" y="224">/watchlists</text>
+    <text x="360" y="224">/scans</text>
+    <text x="456" y="224">/candles</text>
+    <text x="552" y="224">/settings</text>
+    <text x="648" y="224">/diagnostics</text>
+  </g>
+  <text x="724" y="200" font-size="9.5" fill="#94a3b8" text-anchor="end">all under /api/v1</text>
+
+  <rect x="52" y="246" width="672" height="34" rx="8" fill="#3b82f6" fill-opacity="0.06" stroke="#3b82f6" stroke-opacity="0.28"/>
+  <text x="64" y="267" font-size="10" font-weight="600" fill="#64748b">services</text>
+  <g fill="#3b82f6" fill-opacity="0.12" stroke="#3b82f6" stroke-opacity="0.3">
+    <rect x="124" y="251" width="134" height="24" rx="6"/>
+    <rect x="266" y="251" width="134" height="24" rx="6"/>
+    <rect x="408" y="251" width="134" height="24" rx="6"/>
+    <rect x="550" y="251" width="134" height="24" rx="6"/>
+  </g>
+  <g font-size="9.5" fill="#94a3b8" text-anchor="middle">
+    <text x="191" y="266">instrument master</text>
+    <text x="333" y="266">candle sync</text>
+    <text x="475" y="266">scan orchestration</text>
+    <text x="617" y="266">scheduler</text>
+  </g>
+
+  <line x1="120" y1="292" x2="120" y2="316" stroke="#94a3b8" stroke-width="1.4" stroke-opacity="0.7" marker-end="url(#a3)"/>
+  <text x="132" y="309" font-size="9.5" fill="#94a3b8">plain function calls &#183; a DataFrame in, matches out</text>
+
+  <!-- services reach past the engine to the data layer -->
+  <line x1="628" y1="292" x2="628" y2="476" stroke="#94a3b8" stroke-width="1.4" stroke-opacity="0.7" marker-end="url(#a3)"/>
+  <g font-size="9.5" fill="#94a3b8">
+    <text x="640" y="352">services read and</text>
+    <text x="640" y="366">write the database</text>
+    <text x="640" y="380">directly; the engine</text>
+    <text x="640" y="394">never touches it</text>
+  </g>
+
+  <!-- ===================== engine ===================== -->
+  <rect x="36" y="318" width="564" height="134" rx="10" fill="#8b5cf6" fill-opacity="0.07" stroke="#8b5cf6" stroke-opacity="0.55" stroke-width="1.6"/>
+  <rect x="41" y="323" width="554" height="124" rx="7" fill="none" stroke="#8b5cf6" stroke-opacity="0.25"/>
+  <text x="52" y="342" font-size="11" font-weight="700" fill="#8b5cf6" letter-spacing="0.08em">SCANNER ENGINE &#8212; PURE</text>
+  <text x="584" y="342" font-size="9.5" fill="#94a3b8" text-anchor="end">app/scans &#183; app/indicators</text>
+  <rect x="52" y="352" width="264" height="42" rx="8" fill="#8b5cf6" fill-opacity="0.09" stroke="#8b5cf6" stroke-opacity="0.3"/>
+  <text x="64" y="371" font-size="11" font-weight="600" fill="#8b5cf6">indicators</text>
+  <text x="64" y="385" font-size="9.5" fill="#94a3b8">EMA &#183; distance % &#183; Bollinger</text>
+  <rect x="324" y="352" width="264" height="42" rx="8" fill="#8b5cf6" fill-opacity="0.09" stroke="#8b5cf6" stroke-opacity="0.3"/>
+  <text x="336" y="371" font-size="11" font-weight="600" fill="#8b5cf6">rule evaluation</text>
+  <text x="336" y="385" font-size="9.5" fill="#94a3b8">the four purple-setup rules</text>
+  <rect x="52" y="402" width="536" height="42" rx="8" fill="#8b5cf6" fill-opacity="0.10" stroke="#8b5cf6" stroke-opacity="0.35" stroke-dasharray="5 3"/>
+  <text x="64" y="420" font-size="10.5" font-weight="700" fill="#8b5cf6">Zero dependencies on FastAPI, SQLAlchemy or Upstox.</text>
+  <text x="64" y="434" font-size="10" fill="#94a3b8">The same code runs on live data, on CSV files and inside unit tests.</text>
+
+  <!-- the missing edge -->
+  <line x1="120" y1="452" x2="120" y2="476" stroke="#94a3b8" stroke-width="1.4" stroke-opacity="0.3" stroke-dasharray="4 3"/>
+  <circle cx="120" cy="464" r="8" fill="#ef4444" fill-opacity="0.13" stroke="#ef4444" stroke-opacity="0.6"/>
+  <path d="M116.5 460.5 L123.5 467.5 M123.5 460.5 L116.5 467.5" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round"/>
+  <text x="136" y="462" font-size="9.5" fill="#94a3b8">no edge here &#8212; the engine</text>
+  <text x="136" y="474" font-size="9.5" fill="#94a3b8">never opens a connection</text>
+
+  <!-- ===================== data ===================== -->
+  <rect x="36" y="478" width="704" height="136" rx="10" fill="none" stroke="#94a3b8" stroke-opacity="0.3"/>
+  <text x="52" y="502" font-size="10" fill="#94a3b8" letter-spacing="0.1em">DATA</text>
+
+  <rect x="52" y="512" width="288" height="88" rx="8" fill="#3b82f6" fill-opacity="0.06" stroke="#3b82f6" stroke-opacity="0.28"/>
+  <text x="64" y="534" font-size="12" font-weight="600" fill="#3b82f6">PostgreSQL</text>
+  <text x="64" y="552" font-size="9.5" fill="#94a3b8">instruments &#183; daily_candles &#183; watchlists</text>
+  <text x="64" y="566" font-size="9.5" fill="#94a3b8">scan_runs &#183; scan_results &#183; settings</text>
+  <rect x="66" y="579" width="11" height="8" rx="1.5" fill="#f59e0b"/>
+  <path d="M68.5 579 v-2.5 a3 3 0 0 1 6 0 v2.5" fill="none" stroke="#f59e0b" stroke-width="1.3"/>
+  <text x="86" y="580" font-size="9.5" font-weight="600" fill="#f59e0b">encrypted Upstox token</text>
+  <text x="86" y="592" font-size="9" fill="#94a3b8">backend only &#8212; never sent to the browser</text>
+
+  <rect x="352" y="512" width="372" height="88" rx="8" fill="#3b82f6" fill-opacity="0.06" stroke="#3b82f6" stroke-opacity="0.28"/>
+  <text x="364" y="534" font-size="12" font-weight="600" fill="#3b82f6">MarketDataProvider</text>
+  <text x="364" y="550" font-size="9.5" fill="#94a3b8">one interface &#8212; the implementation is a config switch</text>
+  <rect x="364" y="558" width="162" height="28" rx="7" fill="#10b981" fill-opacity="0.13" stroke="#10b981" stroke-opacity="0.45"/>
+  <text x="445" y="576" font-size="10" font-weight="600" fill="#10b981" text-anchor="middle">CSV files &#183; offline</text>
+  <rect x="550" y="558" width="162" height="28" rx="7" fill="#3b82f6" fill-opacity="0.13" stroke="#3b82f6" stroke-opacity="0.45"/>
+  <text x="631" y="576" font-size="10" font-weight="600" fill="#3b82f6" text-anchor="middle">Upstox &#183; live</text>
+
+  <line x1="712" y1="572" x2="754" y2="572" stroke="#3b82f6" stroke-width="1.4" stroke-opacity="0.8" marker-end="url(#a3b)"/>
+  <text x="733" y="566" font-size="9" fill="#94a3b8" text-anchor="middle">HTTPS</text>
+
+  <!-- ===================== external ===================== -->
+  <rect x="758" y="538" width="110" height="74" rx="10" fill="none" stroke="#94a3b8" stroke-opacity="0.45" stroke-dasharray="5 4"/>
+  <text x="813" y="562" font-size="11.5" font-weight="600" fill="#3b82f6" text-anchor="middle">Upstox</text>
+  <text x="813" y="578" font-size="9.5" fill="#94a3b8" text-anchor="middle">Market Data API</text>
+  <text x="813" y="594" font-size="9" fill="#94a3b8" fill-opacity="0.8" text-anchor="middle">third party</text>
+
+  <!-- ===================== footer ===================== -->
+  <rect x="36" y="626" width="832" height="42" rx="10" fill="#94a3b8" fill-opacity="0.10" stroke="#94a3b8" stroke-opacity="0.3"/>
+  <text x="452" y="646" font-size="11" font-weight="600" fill="#64748b" text-anchor="middle">Every arrow points downwards: nothing in a lower layer ever imports anything from a layer above it.</text>
+  <text x="452" y="660" font-size="9.5" fill="#94a3b8" text-anchor="middle">That is what lets the whole rule engine be tested against CSV fixtures with no database, no network and no FastAPI.</text>
+</svg>

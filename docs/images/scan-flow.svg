@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="750" viewBox="0 0 900 750" role="img" aria-labelledby="t4 d4" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <title id="t4">What happens when you run a scan: eight steps from watchlist to stored results</title>
+  <desc id="d4">A vertical flow of eight numbered steps, each with a note to its right. One: resolve the watchlist into instrument keys; watchlists of 25 symbols or fewer run inline and answer 200, larger ones answer 202 Accepted and the client polls. Two: take the per-watchlist lock; a scan already running for that watchlist is refused with 409 SCAN_ALREADY_RUNNING. Three: sync only the missing days plus a five-session overlap so corrected candles are upserted, while a first run backfills about six years. Four: work out the three-session window from Nifty 50's completed sessions, excluding today until 16:00 IST. Five: load each symbol's full stored history, because the EMA recurrence is seeded once and propagates, so truncating history would change EMA 200 and EMA 800. Six: run the pure engine per symbol, recording and skipping any symbol that fails. Seven: persist every result together with the raw values that produced it. Eight: return the run status, which is COMPLETED when every symbol was scanned, PARTIAL when some symbols failed, and FAILED when nothing could be scanned.</desc>
+
+  <defs>
+    <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8b5cf6"/>
+    </marker>
+  </defs>
+
+  <text x="36" y="32" font-size="19" font-weight="700" fill="#64748b">What happens when you press &#8220;Run scan&#8221;</text>
+  <text x="36" y="53" font-size="12" fill="#94a3b8"><tspan fill="#64748b" font-weight="600">POST /api/v1/scans</tspan> &#8212; from a watchlist name to stored, auditable results.</text>
+
+  <!-- ============ spine arrows ============ -->
+  <g stroke="#8b5cf6" stroke-width="1.6" stroke-opacity="0.55">
+    <line x1="278" y1="132" x2="278" y2="144" marker-end="url(#a4)"/>
+    <line x1="278" y1="202" x2="278" y2="214" marker-end="url(#a4)"/>
+    <line x1="278" y1="272" x2="278" y2="284" marker-end="url(#a4)"/>
+    <line x1="278" y1="342" x2="278" y2="354" marker-end="url(#a4)"/>
+    <line x1="278" y1="412" x2="278" y2="424" marker-end="url(#a4)"/>
+    <line x1="278" y1="482" x2="278" y2="494" marker-end="url(#a4)"/>
+    <line x1="278" y1="552" x2="278" y2="564" marker-end="url(#a4)"/>
+    <line x1="278" y1="622" x2="278" y2="648" marker-end="url(#a4)"/>
+  </g>
+
+  <!-- ============ step boxes ============ -->
+  <g fill="none" stroke="#94a3b8" stroke-opacity="0.28">
+    <rect x="36" y="76" width="484" height="56" rx="10"/>
+    <rect x="36" y="146" width="484" height="56" rx="10"/>
+    <rect x="36" y="216" width="484" height="56" rx="10"/>
+    <rect x="36" y="286" width="484" height="56" rx="10"/>
+    <rect x="36" y="356" width="484" height="56" rx="10"/>
+    <rect x="36" y="426" width="484" height="56" rx="10"/>
+    <rect x="36" y="496" width="484" height="56" rx="10"/>
+    <rect x="36" y="566" width="484" height="56" rx="10"/>
+  </g>
+  <g fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.55">
+    <circle cx="60" cy="104" r="13"/>
+    <circle cx="60" cy="174" r="13"/>
+    <circle cx="60" cy="244" r="13"/>
+    <circle cx="60" cy="314" r="13"/>
+    <circle cx="60" cy="384" r="13"/>
+    <circle cx="60" cy="454" r="13"/>
+    <circle cx="60" cy="524" r="13"/>
+    <circle cx="60" cy="594" r="13"/>
+  </g>
+  <g font-size="12" font-weight="700" fill="#8b5cf6" text-anchor="middle">
+    <text x="60" y="108">1</text>
+    <text x="60" y="178">2</text>
+    <text x="60" y="248">3</text>
+    <text x="60" y="318">4</text>
+    <text x="60" y="388">5</text>
+    <text x="60" y="458">6</text>
+    <text x="60" y="528">7</text>
+    <text x="60" y="598">8</text>
+  </g>
+  <g font-size="12.5" font-weight="600" fill="#64748b">
+    <text x="86" y="100">Resolve the watchlist</text>
+    <text x="86" y="170">Take the per-watchlist lock</text>
+    <text x="86" y="240">Sync only what is missing</text>
+    <text x="86" y="310">Work out the 3-session window</text>
+    <text x="86" y="380">Load each symbol's full history</text>
+    <text x="86" y="450">Run the pure engine, symbol by symbol</text>
+    <text x="86" y="520">Persist every result</text>
+    <text x="86" y="590">Return the run status</text>
+  </g>
+  <g font-size="10" fill="#94a3b8">
+    <text x="86" y="117">watchlist name &#8594; the instrument keys to scan</text>
+    <text x="86" y="187">one scan at a time per watchlist, released even if the run crashes</text>
+    <text x="86" y="257">the gap since the last stored candle, plus a 5-session overlap</text>
+    <text x="86" y="327">the last three completed sessions, taken from Nifty 50</text>
+    <text x="86" y="397">every stored daily candle &#8212; never a slice of it</text>
+    <text x="86" y="467">the four rules, evaluated on each candle inside the window</text>
+    <text x="86" y="537">a match or a no-match, plus the numbers that produced it</text>
+    <text x="86" y="607">with the per-symbol results and the counts for the run</text>
+  </g>
+
+  <!-- ============ connectors to notes ============ -->
+  <g stroke="#94a3b8" stroke-width="1" stroke-opacity="0.4" stroke-dasharray="3 3">
+    <line x1="520" y1="104" x2="538" y2="104"/>
+    <line x1="520" y1="174" x2="538" y2="174"/>
+    <line x1="520" y1="244" x2="538" y2="244"/>
+    <line x1="520" y1="314" x2="538" y2="314"/>
+    <line x1="520" y1="384" x2="538" y2="384"/>
+    <line x1="520" y1="454" x2="538" y2="454"/>
+    <line x1="520" y1="524" x2="538" y2="524"/>
+    <line x1="520" y1="594" x2="538" y2="594"/>
+  </g>
+
+  <!-- ============ notes ============ -->
+  <rect x="540" y="76" width="328" height="56" rx="8" fill="#3b82f6" fill-opacity="0.07" stroke="#3b82f6" stroke-opacity="0.3"/>
+  <text x="556" y="96" font-size="9.5" fill="#94a3b8" letter-spacing="0.08em">HOW THE ANSWER COMES BACK</text>
+  <text x="556" y="112" font-size="9.5" fill="#94a3b8"><tspan fill="#10b981" font-weight="700">&#8804; 25 symbols</tspan> &#8594; runs inline, responds <tspan fill="#10b981" font-weight="700">200</tspan> with results</text>
+  <text x="556" y="127" font-size="9.5" fill="#94a3b8"><tspan fill="#3b82f6" font-weight="700">&gt; 25 symbols</tspan> &#8594; responds <tspan fill="#3b82f6" font-weight="700">202</tspan>, the client then polls</text>
+
+  <rect x="540" y="146" width="328" height="56" rx="8" fill="#ef4444" fill-opacity="0.07" stroke="#ef4444" stroke-opacity="0.3"/>
+  <text x="556" y="166" font-size="9.5" fill="#94a3b8" letter-spacing="0.08em">IF ONE IS ALREADY RUNNING</text>
+  <text x="556" y="183" font-size="10.5" font-weight="700" fill="#ef4444">409 SCAN_ALREADY_RUNNING</text>
+  <text x="556" y="196" font-size="9.5" fill="#94a3b8">the second request is refused, never queued</text>
+
+  <rect x="540" y="216" width="328" height="56" rx="8" fill="#f59e0b" fill-opacity="0.07" stroke="#f59e0b" stroke-opacity="0.3"/>
+  <text x="556" y="236" font-size="9.5" fill="#94a3b8" letter-spacing="0.08em">FIRST RUN vs EVERY RUN AFTER</text>
+  <text x="556" y="252" font-size="9.5" fill="#94a3b8"><tspan fill="#f59e0b" font-weight="700">first run</tspan> backfills roughly 6 years of candles</text>
+  <text x="556" y="267" font-size="9.5" fill="#94a3b8">the overlap re-upserts candles the exchange fixed</text>
+
+  <rect x="540" y="286" width="328" height="56" rx="8" fill="#8b5cf6" fill-opacity="0.07" stroke="#8b5cf6" stroke-opacity="0.3"/>
+  <text x="556" y="306" font-size="9.5" fill="#94a3b8" letter-spacing="0.08em">WHERE THE DATES COME FROM</text>
+  <text x="556" y="322" font-size="9.5" fill="#94a3b8">the index's own session dates, not the server clock</text>
+  <text x="556" y="337" font-size="9.5" fill="#94a3b8">today is excluded until <tspan fill="#f59e0b" font-weight="700">16:00 IST</tspan></text>
+
+  <rect x="540" y="356" width="328" height="56" rx="8" fill="#8b5cf6" fill-opacity="0.10" stroke="#8b5cf6" stroke-opacity="0.45"/>
+  <text x="556" y="376" font-size="9.5" fill="#8b5cf6" letter-spacing="0.08em" font-weight="700">WHY THE WHOLE HISTORY</text>
+  <text x="556" y="392" font-size="9.5" fill="#94a3b8">the EMA recurrence is seeded once and propagates,</text>
+  <text x="556" y="407" font-size="9.5" fill="#94a3b8">so truncating history would change EMA 200 / 800</text>
+
+  <rect x="540" y="426" width="328" height="56" rx="8" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8" stroke-opacity="0.3"/>
+  <text x="556" y="446" font-size="9.5" fill="#94a3b8" letter-spacing="0.08em">ONE SYMBOL AT A TIME</text>
+  <text x="556" y="462" font-size="9.5" fill="#94a3b8">a symbol that fails is recorded, then skipped</text>
+  <text x="556" y="477" font-size="9.5" fill="#94a3b8">the rest of the run carries on &#8594; <tspan fill="#f59e0b" font-weight="700">PARTIAL</tspan></text>
+
+  <rect x="540" y="496" width="328" height="56" rx="8" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8" stroke-opacity="0.3"/>
+  <text x="556" y="516" font-size="9.5" fill="#94a3b8" letter-spacing="0.08em">WHAT GETS STORED</text>
+  <text x="556" y="532" font-size="9.5" fill="#94a3b8">close, the three distances, the band edges, alpha</text>
+  <text x="556" y="547" font-size="9.5" fill="#94a3b8">so any hit can be audited long after the run</text>
+
+  <rect x="540" y="566" width="328" height="56" rx="8" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8" stroke-opacity="0.3"/>
+  <text x="556" y="586" font-size="9.5" fill="#94a3b8" letter-spacing="0.08em">AND THE RUN ROW</text>
+  <text x="556" y="602" font-size="9.5" fill="#94a3b8">counts, duration, and the error behind each failure</text>
+  <text x="556" y="617" font-size="9.5" fill="#94a3b8">GET /api/v1/scans/&#123;id&#125; returns the same shape</text>
+
+  <!-- ============ outcomes ============ -->
+  <rect x="36" y="650" width="832" height="74" rx="10" fill="none" stroke="#94a3b8" stroke-opacity="0.28"/>
+  <text x="52" y="670" font-size="9.5" fill="#94a3b8" letter-spacing="0.08em">THE RUN ENDS IN EXACTLY ONE OF THESE STATES</text>
+  <rect x="52" y="678" width="256" height="38" rx="8" fill="#10b981" fill-opacity="0.10" stroke="#10b981" stroke-opacity="0.45"/>
+  <text x="66" y="696" font-size="12" font-weight="700" fill="#10b981">COMPLETED</text>
+  <text x="66" y="709" font-size="9.5" fill="#94a3b8">every symbol was scanned without error</text>
+  <rect x="324" y="678" width="256" height="38" rx="8" fill="#f59e0b" fill-opacity="0.10" stroke="#f59e0b" stroke-opacity="0.45"/>
+  <text x="338" y="696" font-size="12" font-weight="700" fill="#f59e0b">PARTIAL</text>
+  <text x="338" y="709" font-size="9.5" fill="#94a3b8">some symbols failed; the rest are stored</text>
+  <rect x="596" y="678" width="256" height="38" rx="8" fill="#ef4444" fill-opacity="0.10" stroke="#ef4444" stroke-opacity="0.45"/>
+  <text x="610" y="696" font-size="12" font-weight="700" fill="#ef4444">FAILED</text>
+  <text x="610" y="709" font-size="9.5" fill="#94a3b8">nothing could be scanned at all</text>
+</svg>

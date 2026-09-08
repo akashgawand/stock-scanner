@@ -1,0 +1,44 @@
+[project]
+name = "purple-scanner"
+version = "1.0.0"
+description = "Upstox bearish purple-setup NSE stock scanner"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "C4", "SIM", "RUF"]
+ignore = ["B008", "RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]
+"migrations/*" = ["E501", "I001"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore::DeprecationWarning"]
+addopts = "-q --strict-markers"
+markers = [
+    "parity: fixture-based TradingView parity checks",
+    "e2e: end-to-end acceptance flow",
+]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = false
+disallow_untyped_defs = false
+plugins = ["pydantic.mypy"]
+exclude = "migrations/"
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+ignore_errors = true
