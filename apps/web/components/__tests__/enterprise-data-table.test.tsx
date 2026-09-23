@@ -104,6 +104,8 @@ describe("EnterpriseDataTable", () => {
       />,
     );
 
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeVisible();
+
     await user.click(
       screen.getAllByRole("button", { name: "Open action" })[0]!,
     );

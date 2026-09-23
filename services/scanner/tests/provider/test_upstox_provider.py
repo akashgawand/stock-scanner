@@ -11,10 +11,12 @@ import pytest
 import respx
 from app.core.config import IST
 from app.core.errors import ErrorCode, NotConnectedError, ProviderError, ValidationError
+from app.data_providers.base import DailyCandleRequest
 from app.data_providers.instruments import is_supported_instrument, resolve_benchmark
 from app.data_providers.upstox import (
     UpstoxProvider,
     normalize_candle_rows,
+    normalize_ohlc_quote,
     parse_income_statement,
     parse_instrument_master,
     parse_key_ratios,
@@ -36,6 +38,18 @@ def candle(day: str, *, close: float = 100.0, oi: float | None = 0.0) -> list:
 
 def candle_payload(*rows: list) -> dict:
     return {"status": "success", "data": {"candles": list(rows)}}
+
+
+def ohlc(day: str, *, close: float = 100.0) -> dict:
+    timestamp = datetime.fromisoformat(f"{day}T00:00:00+05:30")
+    return {
+        "open": 99.0,
+        "high": 101.0,
+        "low": 98.0,
+        "close": close,
+        "volume": 1_000.0,
+        "ts": int(timestamp.timestamp() * 1000),
+    }
 
 
 def provider(settings, token: str | None = "secret-access-token") -> UpstoxProvider:
@@ -90,6 +104,13 @@ def test_fundamental_payloads_are_normalized() -> None:
 @pytest.mark.asyncio
 async def test_fundamental_methods_use_authenticated_isin_routes(settings) -> None:
     upstox = provider(settings)
+    waits = []
+
+    class RecordingPacer:
+        async def wait(self, cancelled) -> None:
+            waits.append(cancelled)
+
+    upstox._pacer = RecordingPacer()
     income_url = "https://api.upstox.com/v2/fundamentals/INE001/income-statement"
     holdings_url = "https://api.upstox.com/v2/fundamentals/INE001/share-holdings"
     ratios_url = "https://api.upstox.com/v2/fundamentals/INE001/key-ratios"
@@ -115,6 +136,7 @@ async def test_fundamental_methods_use_authenticated_isin_routes(settings) -> No
         "type": "consolidated",
         "time_period": "quarterly",
     }
+    assert len(waits) == 3
     assert all(
         route.calls[0].request.headers["Authorization"] == "Bearer secret-access-token"
         for route in (income_route, holdings_route, ratios_route)
@@ -246,9 +268,101 @@ def test_missing_volume_defaults_to_zero():
     assert c.volume == 0.0
 
 
+def test_daily_ohlc_quote_normalizes_previous_and_live_sessions():
+    candles = normalize_ohlc_quote(
+        {"prev_ohlc": ohlc("2026-09-16"), "live_ohlc": ohlc("2026-09-17", close=101)},
+        instrument_key=INSTRUMENT_KEY,
+        symbol=SYMBOL,
+        fetched_at=FETCHED_AT,
+    )
+
+    assert [row.session_date for row in candles] == [date(2026, 9, 16), date(2026, 9, 17)]
+    assert candles[-1].close == 101
+    assert candles[-1].timestamp.tzinfo is not None
+
+
 # --------------------------------------------------------------------------
 # Request shape
 # --------------------------------------------------------------------------
+
+
+async def test_bulk_daily_quotes_use_canonical_instrument_tokens(settings):
+    second_key = "NSE_EQ|INE002A01018"
+    upstox = provider(settings)
+    requests = [
+        DailyCandleRequest(INSTRUMENT_KEY, SYMBOL, date(2026, 9, 16), date(2026, 9, 17)),
+        DailyCandleRequest(second_key, "RELIANCE", date(2026, 9, 17), date(2026, 9, 17)),
+    ]
+    payload = {
+        "status": "success",
+        "data": {
+            "NSE_EQ:NHPC": {
+                "instrument_token": INSTRUMENT_KEY,
+                "prev_ohlc": ohlc("2026-09-16"),
+                "live_ohlc": ohlc("2026-09-17"),
+            },
+            "NSE_EQ:RELIANCE": {
+                "instrument_token": second_key,
+                "prev_ohlc": ohlc("2026-09-16"),
+                "live_ohlc": ohlc("2026-09-17", close=100.5),
+            },
+        },
+    }
+
+    with respx.mock:
+        route = respx.get("https://api.upstox.com/v3/market-quote/ohlc").mock(
+            return_value=httpx.Response(200, json=payload)
+        )
+        results = await upstox.fetch_daily_candles_many(requests, max_concurrency=6)
+    await upstox.aclose()
+
+    assert route.call_count == 1
+    assert dict(route.calls[0].request.url.params) == {
+        "instrument_key": f"{INSTRUMENT_KEY},{second_key}",
+        "interval": "1d",
+    }
+    assert [result.instrument_key for result in results] == [INSTRUMENT_KEY, second_key]
+    assert [row.session_date for row in results[0].candles] == [
+        date(2026, 9, 16),
+        date(2026, 9, 17),
+    ]
+    assert [row.session_date for row in results[1].candles] == [date(2026, 9, 17)]
+
+
+async def test_one_bad_bulk_quote_does_not_discard_other_instruments(settings):
+    second_key = "NSE_EQ|INE002A01018"
+    upstox = provider(settings)
+    requests = [
+        DailyCandleRequest(INSTRUMENT_KEY, SYMBOL, date(2026, 9, 17), date(2026, 9, 17)),
+        DailyCandleRequest(second_key, "RELIANCE", date(2026, 9, 17), date(2026, 9, 17)),
+    ]
+    bad = ohlc("2026-09-17")
+    bad["high"] = 1
+    payload = {
+        "status": "success",
+        "data": {
+            "NSE_EQ:NHPC": {
+                "instrument_token": INSTRUMENT_KEY,
+                "live_ohlc": bad,
+            },
+            "NSE_EQ:RELIANCE": {
+                "instrument_token": second_key,
+                "live_ohlc": ohlc("2026-09-17"),
+            },
+        },
+    }
+
+    with respx.mock:
+        respx.get("https://api.upstox.com/v3/market-quote/ohlc").mock(
+            return_value=httpx.Response(200, json=payload)
+        )
+        results = await upstox.fetch_daily_candles_many(requests, max_concurrency=6)
+    await upstox.aclose()
+
+    assert isinstance(results[0].error, ProviderError)
+    assert results[0].error.code == ErrorCode.INVALID_CANDLE_DATA
+    assert results[1].error is None
+    assert len(results[1].candles) == 1
 
 
 async def test_instrument_key_is_percent_encoded_in_the_path(settings):

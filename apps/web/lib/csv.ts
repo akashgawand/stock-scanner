@@ -43,6 +43,31 @@ export function toCsv(rows: readonly (readonly unknown[])[]): string {
   return rows.map(toCsvRow).join("\r\n");
 }
 
+/** Generic fallback for data tables that do not provide a tailored export. */
+export function buildObjectCsv(rows: readonly unknown[]): string {
+  const objects = rows.map((row) => Object(row) as Record<string, unknown>);
+  const headers = [...new Set(objects.flatMap((row) => Object.keys(row)))];
+  return toCsv([
+    headers,
+    ...objects.map((row) =>
+      headers.map((header) => {
+        const value = row[header];
+        return value !== null && typeof value === "object"
+          ? JSON.stringify(value)
+          : value;
+      }),
+    ),
+  ]);
+}
+
+export function tableCsvFilename(label: string): string {
+  const slug = label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+  return `${slug || "table"}.csv`;
+}
+
 function outsideLaneSummary(lanes: readonly LaneOut[]): string {
   if (lanes.length === 0) return "none";
   return lanes.map((lane) => `EMA ${lane.ema}`).join(" | ");

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildObjectCsv,
   buildMatchesCsv,
   buildMatchesCsvRows,
   escapeCsvCell,
   matchesCsvFilename,
+  tableCsvFilename,
   toCsvRow,
 } from "@/lib/csv";
 import { toMatchRows } from "@/lib/matches";
@@ -64,6 +66,24 @@ describe("escapeCsvCell — formula injection", () => {
 describe("toCsvRow", () => {
   it("escapes every cell in the row", () => {
     expect(toCsvRow(["=CMD()", "safe", 3])).toBe('"\'=CMD()","safe","3"');
+  });
+});
+
+describe("generic table export", () => {
+  it("exports every field, including nested strategy evidence", () => {
+    const csv = buildObjectCsv([
+      { symbol: "RELIANCE", rank: 1, evidence: { score: 92 } },
+    ]);
+
+    expect(csv).toBe(
+      '"symbol","rank","evidence"\r\n"RELIANCE","1","{\"\"score\"\":92}"',
+    );
+  });
+
+  it("builds a spreadsheet filename from the table label", () => {
+    expect(tableCsvFilename("Ranked AMC 100 candidates")).toBe(
+      "ranked-amc-100-candidates.csv",
+    );
   });
 });
 

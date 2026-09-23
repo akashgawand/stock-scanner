@@ -28,6 +28,16 @@ def test_create_get_and_list(session: Session) -> None:
     assert breakout.name == "Breakout"
 
 
+def test_preset_slug_is_stable_and_summaries_include_counts(session: Session) -> None:
+    repo = WatchlistRepo(session)
+    preset = repo.create("Nifty 200", preset_slug="nifty200")
+    repo.set_instruments(preset.id, ["A", "B"])
+
+    assert repo.get_by_preset_slug("nifty200") is preset
+    assert repo.get_by_preset_slug("missing") is None
+    assert repo.list_summaries() == [(preset, 2)]
+
+
 def test_duplicate_name_is_rejected(session: Session) -> None:
     repo = WatchlistRepo(session)
     repo.create("Momentum")

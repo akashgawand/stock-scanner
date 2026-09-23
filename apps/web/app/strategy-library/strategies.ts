@@ -11,7 +11,7 @@ export type StrategyVisual =
 export interface StrategyGuide {
   id: string;
   name: string;
-  category: "Daily" | "Weekly" | "Multi-timeframe";
+  category: "Daily" | "Weekly" | "Multi-timeframe" | "Fundamental";
   timeframe: string;
   history: string;
   summary: string;
@@ -184,6 +184,22 @@ export const STRATEGY_GUIDES: readonly StrategyGuide[] = [
     visual: "cross",
   },
   {
+    id: "ema_cluster_cross",
+    name: "EMA 20/50 cluster cross",
+    category: "Daily",
+    timeframe: "Daily",
+    history: "201 OHLCV bars",
+    summary:
+      "EMA 20 and EMA 50 crossing above EMA 200 close together, retained as a recent watchlist.",
+    data: "Completed daily OHLCV with TradingView-style EMA 20, EMA 50 and EMA 200.",
+    trigger:
+      "Both bullish crosses occur within seven stock sessions and both dates remain inside the latest ten completed market sessions.",
+    risk: "Shows the nearest prior 60-session overhead high and crossover-volume changes; no entry, stop, target or sizing rule is generated.",
+    limitation:
+      "Moving-average crosses lag price. Resistance is a simple historical overhead-high reference, and volume is evidence rather than a qualification filter.",
+    visual: "cross",
+  },
+  {
     id: "weekly_rally_setup",
     name: "Weekly rally setup",
     category: "Weekly",
@@ -229,6 +245,53 @@ export const STRATEGY_GUIDES: readonly StrategyGuide[] = [
     risk: "Latest close is a planning reference. Stop at the 10-session low with at most 8% price risk; 2R is a reference target and 20–40 sessions is the review window.",
     limitation:
       "A ranking and chart filter cannot predict profit. Results need slippage, costs, corporate-action checks and out-of-sample portfolio backtesting before live use.",
+    visual: "rally",
+  },
+  {
+    id: "alpha_momentum_compounder",
+    name: "Alpha Momentum Compounder — AMC 100",
+    category: "Daily",
+    timeframe: "Daily",
+    history:
+      "253 aligned selected-universe sessions + current Upstox income history",
+    summary:
+      "Earnings-supported leaders ranked out of 100 after a confirmed breakout or EMA 10/20 reclaim.",
+    data: "Selected watchlist and seeded industry memberships, completed daily OHLCV, Nifty 50 and current Upstox revenue and net-profit history.",
+    trigger:
+      "Price and liquidity gates, positive 3/6-month excess return, a contracted 3–10 day breakout or low-volume EMA 10/20 pullback, and revenue growth of 20% or profit growth of 25%.",
+    risk: "Latest close is the planning entry; stop sits 0.1 ATR below setup structure with at most 7% risk and at least 1.8R expected reward. Only scores of 80+ appear.",
+    limitation:
+      "Upstox does not provide an earnings announcement timestamp here, so this is an earnings-supported current setup rather than a verified post-announcement drift signal. Positions and exits are not persisted.",
+    visual: "confluence",
+  },
+  {
+    id: "fundamental_growth",
+    name: "Fundamental Growth Rank",
+    category: "Fundamental",
+    timeframe: "Current snapshot",
+    history: "Latest Upstox income statement and key-ratio sector benchmarks",
+    summary:
+      "A fundamentals-only ranking for companies with growing revenue and profit, positive returns on capital and reasonable relative valuation.",
+    data: "Current revenue and net-profit growth plus company and sector P/E, P/B, ROA, ROE, ROCE and EV/EBITDA from Upstox.",
+    trigger:
+      "Both revenue and net profit must grow; ROA, ROE and ROCE must be positive; the combined growth, quality and valuation score must reach 60/100.",
+    risk: "No entry, stop or target is produced because price and charts are intentionally excluded. Use the result as a research shortlist, not a trade signal.",
+    limitation:
+      "Inputs are current snapshots rather than point-in-time history. Debt, cash flow, margins, governance and future earnings are not available in the present provider payload, and the score cannot predict returns.",
+    visual: "confluence",
+  },
+  {
+    id: "gap_up_momentum",
+    name: "Gap-up open",
+    category: "Daily",
+    timeframe: "Daily",
+    history: "2 completed stock sessions",
+    summary: "Stocks that opened above their previous close.",
+    data: "The latest two completed daily candles for each selected NSE equity.",
+    trigger: "Latest open is strictly greater than the previous close.",
+    risk: "No risk, liquidity, volume, trend or gap-hold filter is applied.",
+    limitation:
+      "A positive opening gap alone does not imply continuation or profitability.",
     visual: "rally",
   },
 ] as const;

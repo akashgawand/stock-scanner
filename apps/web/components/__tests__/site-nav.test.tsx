@@ -25,7 +25,13 @@ describe("SiteNav", () => {
     render(<SiteNav />);
 
     const desktop = screen.getByRole("navigation", { name: "Primary" });
-    expect(within(desktop).getAllByRole("link")).toHaveLength(11);
+    expect(within(desktop).getAllByRole("link")).toHaveLength(13);
+    expect(
+      within(desktop).getByRole("link", { name: "Fundamental rank" }),
+    ).toHaveAttribute("href", "/fundamentals");
+    expect(
+      within(desktop).getByRole("link", { name: "Backtests" }),
+    ).toHaveAttribute("href", "/backtests");
     expect(
       within(desktop).getByRole("link", { name: "Champion Lab" }),
     ).toHaveAttribute("aria-current", "page");
@@ -64,7 +70,7 @@ describe("SiteNav", () => {
     const mobile = within(dialog).getByRole("navigation", {
       name: "Primary mobile",
     });
-    expect(within(mobile).getAllByRole("link")).toHaveLength(11);
+    expect(within(mobile).getAllByRole("link")).toHaveLength(13);
     expect(
       within(mobile).getByRole("link", { name: "Champion Lab" }),
     ).toHaveAttribute("aria-current", "page");

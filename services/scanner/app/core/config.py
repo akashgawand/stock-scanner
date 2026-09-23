@@ -136,6 +136,7 @@ class Settings(BaseSettings):
     http_backoff_max_seconds: float = 20.0
     provider_max_concurrency: int = 6
     upstox_historical_requests_per_minute: int = 55
+    fundamental_cache_ttl_hours: int = 168
 
     # --- Sync -------------------------------------------------------------
     backfill_years: int = 6

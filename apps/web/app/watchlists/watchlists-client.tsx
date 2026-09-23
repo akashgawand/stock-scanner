@@ -35,7 +35,9 @@ import {
   createPresetWatchlist,
   createWatchlist,
   deleteWatchlist,
-  listWatchlists,
+  getWatchlist,
+  listWatchlistPresets,
+  listWatchlistSummaries,
   updateWatchlistSymbols,
 } from "@/lib/api/endpoints";
 import type {
@@ -43,6 +45,7 @@ import type {
   SymbolResolution,
   WatchlistOut,
   WatchlistPreset,
+  WatchlistSummary,
 } from "@/lib/api/types";
 import { formatIst, pluralize } from "@/lib/format";
 import { useAsync } from "@/lib/hooks/use-async";
@@ -51,9 +54,11 @@ import { dedupeByInstrumentKey, parseSymbolBlob } from "@/lib/symbols";
 
 export function WatchlistsClient() {
   const { watchlistId, setWatchlistId, hydrated } = useSelectedWatchlist();
-  const watchlists = useAsync((signal) => listWatchlists({ signal }), []);
-
-  const [detail, setDetail] = useState<WatchlistOut | null>(null);
+  const watchlists = useAsync(
+    (signal) => listWatchlistSummaries({ signal }),
+    [],
+  );
+  const presets = useAsync((signal) => listWatchlistPresets({ signal }), []);
   /**
    * Unresolved entries always belong to one watchlist. Storing the owning id
    * alongside them means switching watchlists can never show another list's
@@ -70,28 +75,25 @@ export function WatchlistsClient() {
   const active =
     all.find((entry) => entry.id === watchlistId) ?? all[0] ?? null;
   const activeId = active?.id ?? null;
+  const selectedWatchlist = useAsync(
+    (signal) => getWatchlist(activeId ?? 0, { signal }),
+    [activeId],
+    activeId !== null,
+  );
+  const detail =
+    selectedWatchlist.data?.id === activeId ? selectedWatchlist.data : null;
 
-  // Keep the detail pane in step with the selected watchlist.
+  // Unresolved symbol choices belong only to the watchlist that produced them.
   useEffect(() => {
-    if (!active) {
-      setDetail(null);
-      setPending(null);
-      return;
-    }
-    setDetail((previous) =>
-      previous && previous.id === active.id ? previous : active,
-    );
     setPending((previous) =>
-      previous && previous.watchlistId === active.id ? previous : null,
+      previous && previous.watchlistId === activeId ? previous : null,
     );
-    // Reacts to selection changes and to a refreshed list, not to local edits.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeId, watchlists.data]);
+  }, [activeId]);
 
   const unresolved = pending?.entries ?? [];
 
   function applyResult(result: WatchlistOut) {
-    setDetail(result);
+    selectedWatchlist.setData(result);
     setPending({ watchlistId: result.id, entries: result.unresolved });
     void watchlists.reload();
   }
@@ -165,7 +167,7 @@ export function WatchlistsClient() {
     await mutate(async () => {
       await deleteWatchlist(id);
       if (watchlistId === id) setWatchlistId(null);
-      setDetail(null);
+      selectedWatchlist.setData(null);
       setPending(null);
       await watchlists.reload();
     });
@@ -179,7 +181,7 @@ export function WatchlistsClient() {
     });
   }
 
-  async function handleCreatePreset(preset: WatchlistPreset) {
+  async function handleCreatePreset(preset: WatchlistPreset["slug"]) {
     await mutate(async () => {
       const created = await createPresetWatchlist(preset);
       setWatchlistId(created.id);
@@ -211,34 +213,16 @@ export function WatchlistsClient() {
           </CardHeader>
           <div className="border-b border-border/70 bg-muted/25 p-3">
             <p className="mb-2 text-xs font-medium text-muted-foreground">
-              Quick create from index
+              Preset universes
             </p>
-            <div className="grid grid-cols-2 gap-2">
-              <PresetWatchlistButton
-                preset="nifty500"
-                label="Nifty 500"
-                onCreate={handleCreatePreset}
-                busy={busy}
-              />
-              <PresetWatchlistButton
-                preset="nifty100"
-                label="Nifty 100"
-                onCreate={handleCreatePreset}
-                busy={busy}
-              />
-              <PresetWatchlistButton
-                preset="nse2000"
-                label="NSE 2000"
-                onCreate={handleCreatePreset}
-                busy={busy}
-              />
-              <PresetWatchlistButton
-                preset="nse5000"
-                label="NSE 5000"
-                onCreate={handleCreatePreset}
-                busy={busy}
-              />
-            </div>
+            <PresetCatalogDialog
+              presets={presets.data?.presets ?? []}
+              loading={presets.loading}
+              error={presets.error}
+              onRetry={presets.reload}
+              onCreate={handleCreatePreset}
+              busy={busy}
+            />
           </div>
           <CardContent className="p-2">
             {watchlists.loading ? (
@@ -396,7 +380,14 @@ export function WatchlistsClient() {
                 </CardContent>
               </Card>
             </>
-          ) : watchlists.loading ? (
+          ) : selectedWatchlist.error ? (
+            <ErrorState
+              title="Could not load this universe"
+              message={selectedWatchlist.error}
+              onRetry={() => void selectedWatchlist.reload()}
+            />
+          ) : watchlists.loading ||
+            (activeId !== null && selectedWatchlist.loading) ? (
             <Card>
               <CardContent className="pt-6">
                 <SkeletonBlock lines={6} label="Loading watchlist detail" />
@@ -419,32 +410,122 @@ export function WatchlistsClient() {
   );
 }
 
-function PresetWatchlistButton({
-  preset,
-  label,
+const PRESET_GROUPS: ReadonlyArray<{
+  id: WatchlistPreset["group"];
+  label: string;
+}> = [
+  { id: "broad", label: "Broad market" },
+  { id: "sectoral", label: "Sectoral indices" },
+  { id: "industry", label: "Industries" },
+  { id: "custom", label: "Screened lists" },
+];
+
+function PresetCatalogDialog({
+  presets,
+  loading,
+  error,
+  onRetry,
   onCreate,
   busy,
 }: {
-  preset: WatchlistPreset;
-  label: string;
-  onCreate: (preset: WatchlistPreset) => Promise<void>;
+  presets: readonly WatchlistPreset[];
+  loading: boolean;
+  error: string | null;
+  onRetry: () => Promise<void>;
+  onCreate: (preset: WatchlistPreset["slug"]) => Promise<void>;
   busy: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const filtered = presets.filter((preset) =>
+    `${preset.name} ${preset.description} ${preset.slug}`
+      .toLowerCase()
+      .includes(needle),
+  );
+
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      className="w-full px-2"
-      disabled={busy}
-      onClick={() => void onCreate(preset)}
-    >
-      {busy ? (
-        <Loader2 aria-hidden="true" className="animate-spin" />
-      ) : (
-        <ListPlus aria-hidden="true" />
-      )}
-      {label}
-    </Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="w-full" disabled={busy}>
+          <ListPlus aria-hidden="true" />
+          Browse presets
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Create a preset universe</DialogTitle>
+          <DialogDescription>
+            Search the available broad-market, sector and industry lists.
+          </DialogDescription>
+        </DialogHeader>
+        <Label htmlFor="preset-search">Search presets</Label>
+        <Input
+          id="preset-search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Metal, textile, small cap…"
+          autoComplete="off"
+        />
+        <div className="max-h-[60vh] space-y-5 overflow-y-auto pr-1">
+          {loading ? (
+            <SkeletonBlock lines={5} label="Loading preset universes" />
+          ) : error ? (
+            <ErrorState
+              title="Could not load presets"
+              message={error}
+              onRetry={() => void onRetry()}
+            />
+          ) : filtered.length === 0 ? (
+            <EmptyState
+              className="min-h-32"
+              title="No presets found"
+              description="Try a broader index or sector name."
+            />
+          ) : (
+            PRESET_GROUPS.map((group) => {
+              const entries = filtered.filter(
+                (preset) => preset.group === group.id,
+              );
+              if (entries.length === 0) return null;
+              return (
+                <section key={group.id} aria-labelledby={`preset-${group.id}`}>
+                  <h3
+                    id={`preset-${group.id}`}
+                    className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                  >
+                    {group.label}
+                  </h3>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {entries.map((preset) => (
+                      <Button
+                        key={preset.slug}
+                        variant="outline"
+                        className="h-auto min-h-16 justify-start whitespace-normal px-3 py-2 text-left"
+                        disabled={busy}
+                        onClick={() => {
+                          void onCreate(preset.slug);
+                          setOpen(false);
+                        }}
+                      >
+                        <span>
+                          <span className="block font-medium">
+                            {preset.name}
+                          </span>
+                          <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                            {preset.description}
+                          </span>
+                        </span>
+                      </Button>
+                    ))}
+                  </div>
+                </section>
+              );
+            })
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -534,7 +615,7 @@ function DeleteWatchlistDialog({
   onConfirm,
   busy,
 }: {
-  watchlist: WatchlistOut;
+  watchlist: WatchlistSummary;
   onConfirm: () => Promise<void>;
   busy: boolean;
 }) {

@@ -53,7 +53,28 @@ export function ScanMetaStrip({ scan }: ScanMetaStripProps) {
         />
 
         <MetaItem label="Strategy" value={scan.strategyName} />
-        {scan.strategyId === "relative_strength_breakout" ? (
+        {scan.strategyId === "gap_up_momentum" ? (
+          <>
+            <MetaItem
+              label="Universe"
+              value={scan.watchlistName ?? "Selected instruments"}
+            />
+            <MetaItem label="Rule" value="Open > previous close" />
+            <MetaItem label="Ranking" value="Largest opening gap first" />
+          </>
+        ) : scan.strategyId === "alpha_momentum_compounder" ? (
+          <>
+            <MetaItem
+              label="Universe"
+              value={scan.watchlistName ?? "Selected instruments"}
+            />
+            <MetaItem label="Minimum score" value="80 / 100" />
+            <MetaItem
+              label="Catalyst"
+              value="Upstox revenue / net-profit growth"
+            />
+          </>
+        ) : scan.strategyId === "relative_strength_breakout" ? (
           <>
             <MetaItem label="Trend" value="Close > SMA 50 > SMA 200" />
             <MetaItem
@@ -122,6 +143,12 @@ export function ScanMetaStrip({ scan }: ScanMetaStripProps) {
             <MetaItem label="Stage" value={rallyStageLabel} />
             <MetaItem label="Trend filter" value="Weekly EMA 20 / 50" />
           </>
+        ) : scan.strategyId === "ema_cluster_cross" ? (
+          <>
+            <MetaItem label="EMA pair" value="20 / 50 over 200" mono />
+            <MetaItem label="Maximum cross gap" value="7 sessions" mono />
+            <MetaItem label="Signal history" value="10 sessions" mono />
+          </>
         ) : scan.strategyId === "ema_crossover" ? (
           <>
             <MetaItem
@@ -170,7 +197,12 @@ export function ScanMetaStrip({ scan }: ScanMetaStripProps) {
       </dl>
 
       <p className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
-        {scan.strategyId === "relative_strength_breakout" ? (
+        {scan.strategyId === "gap_up_momentum" ? (
+          <>
+            Completed daily candles only. There are no price, volume, trend,
+            market, score or gap-hold filters.
+          </>
+        ) : scan.strategyId === "relative_strength_breakout" ? (
           <>
             Previous 20-session resistance and volume exclude the signal candle.
             Ranking is calculated across the selected eligible universe as of
@@ -235,6 +267,14 @@ export function ScanMetaStrip({ scan }: ScanMetaStripProps) {
             Anything scoring below {settings.rallyMinimumScore} is not listed at
             all, so an empty table means nothing qualified rather than nothing
             was checked.
+          </>
+        ) : scan.strategyId === "ema_cluster_cross" ? (
+          <>
+            Both bullish EMA crosses must occur no more than seven completed
+            stock sessions apart and inside the latest ten-session scan window.
+            Volume change compares each cross with its prior 20-session average;
+            next resistance is the nearest overhead high from the prior 60
+            sessions.
           </>
         ) : scan.strategyId === "ema_crossover" ? (
           <>

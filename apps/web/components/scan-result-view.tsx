@@ -6,8 +6,12 @@ import { AlertTriangle, ClipboardList, XCircle } from "lucide-react";
 
 import { Disclaimer } from "@/components/disclaimer";
 import { BreakoutTable } from "@/components/breakout-table";
+import { AmcTable } from "@/components/amc-table";
 import { EmaCrossoverTable } from "@/components/ema-crossover-table";
+import { EmaClusterCrossTable } from "@/components/ema-cluster-cross-table";
 import { EmaPullbackTable } from "@/components/ema-pullback-table";
+import { FundamentalGrowthTable } from "@/components/fundamental-growth-table";
+import { GapUpMomentumTable } from "@/components/gap-up-momentum-table";
 import { GoldenCrossTable } from "@/components/golden-cross-table";
 import { MatchesTable } from "@/components/matches-table";
 import { MomentumLeadersTable } from "@/components/momentum-leaders-table";
@@ -42,7 +46,13 @@ export function ScanResultView({
       <ScanStatusBanner scan={scan} showDiagnosticsLink={showDiagnosticsLink} />
       <ScanSummaryStrip scan={scan} />
       <ScanMetaStrip scan={scan} />
-      {scan.strategyId === "momentum_leaders" ? (
+      {scan.strategyId === "gap_up_momentum" ? (
+        <GapUpMomentumTable scan={scan} />
+      ) : scan.strategyId === "fundamental_growth" ? (
+        <FundamentalGrowthTable scan={scan} />
+      ) : scan.strategyId === "alpha_momentum_compounder" ? (
+        <AmcTable scan={scan} />
+      ) : scan.strategyId === "momentum_leaders" ? (
         <MomentumLeadersTable scan={scan} />
       ) : scan.strategyId === "relative_strength_breakout" ? (
         <RelativeStrengthBreakoutTable scan={scan} />
@@ -63,6 +73,8 @@ export function ScanResultView({
         <GoldenCrossTable scan={scan} />
       ) : scan.strategyId === "ema_crossover" ? (
         <EmaCrossoverTable scan={scan} />
+      ) : scan.strategyId === "ema_cluster_cross" ? (
+        <EmaClusterCrossTable scan={scan} />
       ) : (
         <MatchesTable scan={scan} />
       )}

@@ -8,6 +8,8 @@
 import { apiUrl, request, requestWithStatus } from "./client";
 import type {
   AuthStatusResponse,
+  BacktestOut,
+  BacktestRequest,
   CsvScanOptions,
   DataStatusResponse,
   DataSyncRequest,
@@ -29,9 +31,10 @@ import type {
   SwingAnalysisRequest,
   SwingAnalysisResponse,
   WatchlistCreate,
-  WatchlistListResponse,
   WatchlistOut,
   WatchlistPreset,
+  WatchlistPresetListResponse,
+  WatchlistSummaryListResponse,
   WatchlistSymbolsUpdate,
 } from "./types";
 
@@ -113,14 +116,26 @@ export function createWatchlist(
   });
 }
 
-export function listWatchlists(
+export function listWatchlistSummaries(
   options: CallOptions = {},
-): Promise<WatchlistListResponse> {
-  return request<WatchlistListResponse>(`${V1}/watchlists`, options);
+): Promise<WatchlistSummaryListResponse> {
+  return request<WatchlistSummaryListResponse>(
+    `${V1}/watchlists/summaries`,
+    options,
+  );
+}
+
+export function listWatchlistPresets(
+  options: CallOptions = {},
+): Promise<WatchlistPresetListResponse> {
+  return request<WatchlistPresetListResponse>(
+    `${V1}/watchlists/presets`,
+    options,
+  );
 }
 
 export function createPresetWatchlist(
-  preset: WatchlistPreset,
+  preset: WatchlistPreset["slug"],
   options: CallOptions = {},
 ): Promise<WatchlistOut> {
   return request<WatchlistOut>(`${V1}/watchlists/presets/${preset}`, {
@@ -228,6 +243,18 @@ export function listStrategies(
   options: CallOptions = {},
 ): Promise<StrategyListResponse> {
   return request<StrategyListResponse>(`${V1}/strategies`, options);
+}
+
+export function createBacktest(
+  payload: BacktestRequest,
+  options: CallOptions = {},
+): Promise<BacktestOut> {
+  return request<BacktestOut>(`${V1}/backtests`, {
+    ...options,
+    method: "POST",
+    body: payload,
+    timeoutMs: options.timeoutMs ?? 120_000,
+  });
 }
 
 /**

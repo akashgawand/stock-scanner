@@ -378,14 +378,17 @@ benchmark — no request in this document went anywhere near Upstox.
 
 What is known, and where it comes from:
 
-* Six years per symbol is fetched in chunks of `CANDLE_CHUNK_DAYS` (365), so
-  roughly **six requests per symbol** — about 3,000 requests for a 500-symbol
-  watchlist. That is arithmetic from the configuration, not a measurement.
+* The V3 daily endpoint can return the configured six-year range in the default
+  `CANDLE_CHUNK_DAYS` window (3650 days), so a first backfill is roughly **one
+  historical request per symbol**. That is arithmetic from the configuration,
+  not a measurement.
 * `PROVIDER_MAX_CONCURRENCY` (default 6) caps how many symbols are fetched at
   once, and rate-limited responses are retried with exponential backoff.
+* Finalized incremental daily syncs use OHLC V3 batches of up to 500 instruments;
+  historical requests remain the fallback for first loads and multi-session gaps.
 * [OPERATIONS.md §4](OPERATIONS.md#4-the-initial-six-year-backfill) gives rough
-  wall-clock expectations (500 symbols: "closer to an hour, and rate limiting
-  becomes likely") and is explicit that those are **estimates, not measurements**.
+  wall-clock expectations and is explicit that those are **estimates, not
+  measurements**.
 
 **Do not mix these two numbers up.** The scan is ~20 seconds of CPU. The one-off
 backfill that feeds it may take an hour of mostly waiting. Making the scanner

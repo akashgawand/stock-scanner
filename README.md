@@ -111,6 +111,7 @@ docstrings of [services/scanner/app/indicators](services/scanner/app/indicators)
 
 | Document | Read it when you want to |
 | --- | --- |
+| [AGENTS.md](AGENTS.md) | Give a coding agent the authoritative repository map, change workflows, file ownership, and validation checklist. |
 | [docs/SETUP.md](docs/SETUP.md) | Install everything and get it running locally. Includes the **complete environment-variable reference** and a troubleshooting section. |
 | [docs/UPSTOX.md](docs/UPSTOX.md) | Create an Upstox developer app, connect it, and understand the **daily token expiry**. |
 | **[docs/GUIDE.md](docs/GUIDE.md)** | **Start here.** The complete illustrated guide — what it does, every term defined, setup, daily use, reading results, diagrams. |

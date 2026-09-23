@@ -35,6 +35,7 @@ from app.db.models import (
     ACTIVE_SCAN_STATUSES,
     ACTIVE_SYNC_STATUSES,
     DailyCandle,
+    FundamentalSnapshot,
     Instrument,
     OAuthState,
     ProviderSyncState,
@@ -54,6 +55,7 @@ from app.scans.calendar import candle_finalization
 __all__ = [
     "CandleRepo",
     "CandleRow",
+    "FundamentalSnapshotRepo",
     "InstrumentDataStatusRow",
     "InstrumentRecordLike",
     "InstrumentRepo",
@@ -104,6 +106,43 @@ class NormalizedCandleLike(Protocol):
     open_interest: float | None
     provider: str
     fetched_at: datetime
+
+
+class FundamentalSnapshotRepo:
+    """Persist and reuse normalized quarterly company data."""
+
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def fresh_many(
+        self, isins: Sequence[str], *, max_age: timedelta
+    ) -> dict[str, FundamentalSnapshot]:
+        if not isins:
+            return {}
+        cutoff = utcnow() - max_age
+        stmt = select(FundamentalSnapshot).where(
+            FundamentalSnapshot.isin.in_(set(isins)),
+            FundamentalSnapshot.fetched_at >= cutoff,
+        )
+        return {row.isin: row for row in self.session.scalars(stmt)}
+
+    def upsert(
+        self,
+        isin: str,
+        *,
+        income_statement: dict[str, Any],
+        key_ratios: list[dict[str, Any]],
+    ) -> FundamentalSnapshot:
+        normalized = isin.strip().upper()
+        snapshot = self.session.get(FundamentalSnapshot, normalized)
+        if snapshot is None:
+            snapshot = FundamentalSnapshot(isin=normalized)
+            self.session.add(snapshot)
+        snapshot.income_statement = income_statement
+        snapshot.key_ratios = key_ratios
+        snapshot.fetched_at = utcnow()
+        self.session.flush()
+        return snapshot
 
 
 @dataclass(frozen=True, slots=True)
@@ -430,6 +469,19 @@ class InstrumentRepo:
         """Return active NSE cash-equity keys in a stable order."""
         stmt = (
             select(Instrument.instrument_key)
+            .where(
+                Instrument.active.is_(True),
+                func.upper(Instrument.segment) == "NSE_EQ",
+                func.upper(Instrument.instrument_type).in_(EQUITY_TYPES),
+            )
+            .order_by(Instrument.symbol, Instrument.instrument_key)
+        )
+        return list(self.session.scalars(stmt))
+
+    def active_nse_equities(self) -> list[Instrument]:
+        """Return active NSE share-series rows for authoritative preset mapping."""
+        stmt = (
+            select(Instrument)
             .where(
                 Instrument.active.is_(True),
                 func.upper(Instrument.segment) == "NSE_EQ",
@@ -783,9 +835,14 @@ class WatchlistRepo:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def create(self, name: str) -> Watchlist:
+    def create(self, name: str, *, preset_slug: str | None = None) -> Watchlist:
         now = utcnow()
-        watchlist = Watchlist(name=name, created_at=now, updated_at=now)
+        watchlist = Watchlist(
+            name=name,
+            preset_slug=preset_slug,
+            created_at=now,
+            updated_at=now,
+        )
         self.session.add(watchlist)
         self.session.flush()
         return watchlist
@@ -797,9 +854,25 @@ class WatchlistRepo:
         stmt = select(Watchlist).where(Watchlist.name == name)
         return self.session.scalars(stmt).first()
 
+    def get_by_preset_slug(self, preset_slug: str) -> Watchlist | None:
+        stmt = select(Watchlist).where(Watchlist.preset_slug == preset_slug)
+        return self.session.scalars(stmt).first()
+
     def list_all(self) -> list[Watchlist]:
         stmt = select(Watchlist).order_by(Watchlist.name, Watchlist.id)
         return list(self.session.scalars(stmt))
+
+    def list_summaries(self) -> list[tuple[Watchlist, int]]:
+        stmt = (
+            select(Watchlist, func.count(WatchlistInstrument.id))
+            .outerjoin(
+                WatchlistInstrument,
+                WatchlistInstrument.watchlist_id == Watchlist.id,
+            )
+            .group_by(Watchlist.id)
+            .order_by(Watchlist.name, Watchlist.id)
+        )
+        return [(watchlist, int(count)) for watchlist, count in self.session.execute(stmt)]
 
     def delete(self, watchlist_id: int) -> bool:
         watchlist = self.session.get(Watchlist, watchlist_id)
@@ -983,9 +1056,10 @@ class SyncRunRepo:
         for run in stale:
             run.status = SyncStatus.FAILED
             run.completed_at = now
-            run.error_summary = (
-                run.error_summary
-                or f"Data sync abandoned: no heartbeat for over {older_than_minutes} minutes."
+            run.error_summary = run.error_summary or (
+                "Data sync abandoned because the application restarted."
+                if older_than_minutes == 0
+                else f"Data sync abandoned: no heartbeat for over {older_than_minutes} minutes."
             )
         self.session.flush()
         return len(stale)
@@ -1233,9 +1307,10 @@ class ScanRepo:
         for run in stale:
             run.status = ScanStatus.FAILED
             run.completed_at = now
-            run.error_summary = (
-                run.error_summary
-                or f"Scan abandoned: no heartbeat for over {older_than_minutes} minutes."
+            run.error_summary = run.error_summary or (
+                "Scan abandoned because the application restarted."
+                if older_than_minutes == 0
+                else f"Scan abandoned: no heartbeat for over {older_than_minutes} minutes."
             )
         self.session.flush()
         return len(stale)

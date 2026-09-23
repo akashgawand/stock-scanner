@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import httpx
 import pytest
 import respx
 from app.api.v1.routes import watchlists
 from app.core.config import reset_settings_cache
+from app.services.preset_refresh import CatalogEntry, PreparedPreset
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -200,27 +203,68 @@ def test_list_read_and_delete_watchlists(client: TestClient, db: Session) -> Non
     assert client.get("/api/v1/watchlists").json()["watchlists"] == []
 
 
-@respx.mock
-def test_preset_watchlist_downloads_symbols_and_refreshes_existing(
-    client: TestClient, db: Session
+def test_watchlist_summaries_omit_member_payload(client: TestClient, db: Session) -> None:
+    seed_instruments(db, [instrument_record("ACME"), instrument_record("BETA")])
+    created = client.post(
+        "/api/v1/watchlists", json={"name": "Core", "symbols": ["ACME", "BETA"]}
+    ).json()
+
+    body = client.get("/api/v1/watchlists/summaries").json()
+
+    assert body == {
+        "watchlists": [
+            {
+                "id": created["id"],
+                "name": "Core",
+                "presetSlug": None,
+                "createdAt": created["createdAt"],
+                "updatedAt": created["updatedAt"],
+                "instrumentCount": 2,
+            }
+        ]
+    }
+
+
+def test_preset_catalog_exposes_dynamic_groups(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        watchlists,
+        "catalog",
+        lambda source: (
+            CatalogEntry("nse2000", "NSE 2000", "custom", "screened", "Screened", True),
+            CatalogEntry("nifty-metal", "Nifty Metal", "sectoral", "official", "Exact", False),
+        ),
+    )
+
+    response = client.get("/api/v1/watchlists/presets")
+
+    assert response.status_code == 200
+    assert [(item["slug"], item["group"]) for item in response.json()["presets"]] == [
+        ("nse2000", "custom"),
+        ("nifty-metal", "sectoral"),
+    ]
+
+
+def test_preset_watchlist_uses_stable_slug_and_refreshes_existing(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     seed_instruments(db, [instrument_record("ACME"), instrument_record("BETA")])
-    respx.get("https://www.niftyindices.com/IndexConstituent/ind_nifty100list.csv").mock(
-        return_value=httpx.Response(
-            200,
-            text=(
-                "Company Name,Industry,Symbol,Series,ISIN Code\n"
-                "Acme Ltd.,Capital Goods,ACME,EQ,INE000000001\n"
-                "Beta Ltd.,Financial Services,BETA,EQ,INE000000002\n"
-            ),
-        )
+    monkeypatch.setattr(
+        watchlists,
+        "prepare_preset",
+        lambda slug, instruments, **kwargs: PreparedPreset(
+            slug, "Nifty 100", ("NSE_EQ|ACME", "NSE_EQ|BETA"), ()
+        ),
     )
+    monkeypatch.setattr(watchlists, "write_audit", lambda prepared: tmp_path / "audit.json")
 
     first = client.post("/api/v1/watchlists/presets/nifty100").json()
     second = client.post("/api/v1/watchlists/presets/nifty100").json()
 
     assert first["id"] == second["id"]
     assert second["name"] == "Nifty 100"
+    assert second["presetSlug"] == "nifty100"
     assert second["instrumentCount"] == 2
     assert [item["symbol"] for item in second["instruments"]] == ["ACME", "BETA"]
     assert [item["name"] for item in client.get("/api/v1/watchlists").json()["watchlists"]] == [
@@ -228,88 +272,63 @@ def test_preset_watchlist_downloads_symbols_and_refreshes_existing(
     ]
 
 
-def _mock_bulk_preset_seeds(nifty500: str = "ACME", microcap: str = "BETA") -> None:
-    """Stub the index CSVs every bulk preset seeds from."""
-    respx.get("https://www.niftyindices.com/IndexConstituent/ind_nifty500list.csv").mock(
-        return_value=httpx.Response(200, text=f"Symbol\n{nifty500}\n")
-    )
-    respx.get("https://www.niftyindices.com/IndexConstituent/ind_niftymicrocap250_list.csv").mock(
-        return_value=httpx.Response(200, text=f"Symbol\n{microcap}\n")
-    )
-
-
-@respx.mock
-def test_nse_2000_preset_starts_with_official_total_market_and_fills_from_master(
-    client: TestClient, db: Session
+def test_preset_passes_supported_nse_share_series_to_builder(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    seed_instruments(
-        db,
-        [instrument_record("ACME"), instrument_record("BETA"), instrument_record("GAMMA")],
-    )
-    _mock_bulk_preset_seeds()
-
-    body = client.post("/api/v1/watchlists/presets/nse2000").json()
-
-    assert body["name"] == "NSE 2000"
-    assert body["instrumentCount"] == 3
-    assert {item["symbol"] for item in body["instruments"]} == {"ACME", "BETA", "GAMMA"}
-
-
-@respx.mock
-def test_nse_5000_preset_is_a_watchlist_of_its_own(client: TestClient, db: Session) -> None:
-    seed_instruments(
-        db,
-        [instrument_record("ACME"), instrument_record("BETA"), instrument_record("GAMMA")],
-    )
-    _mock_bulk_preset_seeds()
-
-    nse2000 = client.post("/api/v1/watchlists/presets/nse2000").json()
-    nse5000 = client.post("/api/v1/watchlists/presets/nse5000").json()
-
-    assert nse5000["name"] == "NSE 5000"
-    assert nse5000["id"] != nse2000["id"]
-    assert nse5000["instrumentCount"] == 3
-    assert {item["symbol"] for item in nse5000["instruments"]} == {"ACME", "BETA", "GAMMA"}
-
-
-@respx.mock
-def test_bulk_presets_pull_in_the_narrower_nse_equity_series(
-    client: TestClient, db: Session
-) -> None:
-    """SME and trade-for-trade shares are equities; government securities are not."""
     seed_instruments(
         db,
         [
             instrument_record("ACME"),
             instrument_record("SMECO", instrument_type="SM"),
             instrument_record("T2TCO", instrument_type="BE"),
-            instrument_record("GOISEC", instrument_type="SG"),
         ],
     )
-    _mock_bulk_preset_seeds(microcap="ACME")
+    seen = []
 
-    body = client.post("/api/v1/watchlists/presets/nse5000").json()
+    def prepare(slug, instruments, **kwargs):
+        seen.extend(item.symbol for item in instruments)
+        return PreparedPreset(slug, "NSE 2000", ("NSE_EQ|ACME",), ())
 
-    symbols = {item["symbol"] for item in body["instruments"]}
-    assert {"ACME", "SMECO", "T2TCO"} <= symbols
-    assert "GOISEC" not in symbols
+    monkeypatch.setattr(watchlists, "prepare_preset", prepare)
+    monkeypatch.setattr(watchlists, "write_audit", lambda prepared: tmp_path / "audit.json")
+
+    body = client.post("/api/v1/watchlists/presets/nse2000").json()
+
+    assert body["name"] == "NSE 2000"
+    assert body["instrumentCount"] == 1
+    assert seen == ["ACME", "SMECO", "T2TCO"]
 
 
-@respx.mock
-def test_a_bulk_preset_target_is_independent_of_the_global_cap(
+def test_unknown_or_retired_preset_is_not_found(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(*args, **kwargs):
+        raise watchlists.UniverseSourceError("watchlist preset 'nse5000' does not exist")
+
+    monkeypatch.setattr(watchlists, "prepare_preset", missing)
+    response = client.post("/api/v1/watchlists/presets/nse5000")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_preset_source_failure_preserves_existing_membership(
     client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Raising MAX_SYMBOLS_PER_WATCHLIST must not inflate the smaller preset."""
-    seed_instruments(db, [instrument_record(f"SYM{index:03d}") for index in range(6)])
-    _mock_bulk_preset_seeds(nifty500="SYM000", microcap="SYM001")
-    monkeypatch.setitem(watchlists.BULK_PRESETS, "nse2000", watchlists.BulkPreset("NSE 2000", 2))
+    seed_instruments(db, [instrument_record("ACME")])
+    repo = watchlists.WatchlistRepo(db)
+    saved = repo.create("NSE 2000", preset_slug="nse2000")
+    repo.set_instruments(saved.id, ["NSE_EQ|ACME"])
+    db.commit()
 
-    small = client.post("/api/v1/watchlists/presets/nse2000").json()
-    large = client.post("/api/v1/watchlists/presets/nse5000").json()
+    def fail(*args, **kwargs):
+        raise watchlists.UniverseSourceError("official source is stale")
 
-    assert small["instrumentCount"] == 2
-    assert {item["symbol"] for item in small["instruments"]} == {"SYM000", "SYM001"}
-    assert large["instrumentCount"] == 6
+    monkeypatch.setattr(watchlists, "prepare_preset", fail)
+    response = client.post("/api/v1/watchlists/presets/nse2000")
+
+    assert response.status_code == 502
+    assert watchlists.WatchlistRepo(db).instrument_keys(saved.id) == ["NSE_EQ|ACME"]
 
 
 def test_reading_a_missing_watchlist_is_a_404_envelope(client: TestClient) -> None:

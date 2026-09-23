@@ -27,7 +27,7 @@ import { errorMessage } from "@/lib/api/client";
 import {
   getSchedule,
   listStrategies,
-  listWatchlists,
+  listWatchlistSummaries,
   updateSchedule,
 } from "@/lib/api/endpoints";
 import type { ScheduleSettings, StrategyId } from "@/lib/api/types";
@@ -38,7 +38,10 @@ const DEFAULT_TIME = "16:30";
 
 export function SettingsClient() {
   const schedule = useAsync((signal) => getSchedule({ signal }), []);
-  const watchlists = useAsync((signal) => listWatchlists({ signal }), []);
+  const watchlists = useAsync(
+    (signal) => listWatchlistSummaries({ signal }),
+    [],
+  );
   const strategies = useAsync((signal) => listStrategies({ signal }), []);
 
   const [enabled, setEnabled] = useState(false);

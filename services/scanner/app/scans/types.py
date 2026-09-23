@@ -41,9 +41,13 @@ class StrategyId(StrEnum):
     MINERVINI_VCP = "minervini_vcp"
     J_LAW_CONFLUENCE = "j_law_confluence"
     EMA_CROSSOVER = "ema_crossover"
+    EMA_CLUSTER_CROSS = "ema_cluster_cross"
     WEEKLY_RALLY_SETUP = "weekly_rally_setup"
     RELATIVE_STRENGTH_BREAKOUT = "relative_strength_breakout"
     MOMENTUM_LEADERS = "momentum_leaders"
+    ALPHA_MOMENTUM_COMPOUNDER = "alpha_momentum_compounder"
+    FUNDAMENTAL_GROWTH = "fundamental_growth"
+    GAP_UP_MOMENTUM = "gap_up_momentum"
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,6 +210,46 @@ class EmaCrossoverSetup:
             "previousSlowValue": self.previous_slow_value,
             "direction": self.direction,
             "separationPct": self.separation_pct,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class EmaClusterCrossSetup:
+    """Evidence for EMA 20 and EMA 50 crossing EMA 200 close together."""
+
+    date: DateType
+    ema20_cross_date: DateType
+    ema50_cross_date: DateType
+    cross_gap_sessions: int
+    signal_age_sessions: int
+    close: float
+    ema20: float
+    ema50: float
+    ema200: float
+    next_resistance: float | None
+    distance_to_resistance_pct: float | None
+    ema20_volume_change_pct: float | None
+    ema20_volume_risen: bool | None
+    ema50_volume_change_pct: float | None
+    ema50_volume_risen: bool | None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "date": self.date.isoformat(),
+            "ema20CrossDate": self.ema20_cross_date.isoformat(),
+            "ema50CrossDate": self.ema50_cross_date.isoformat(),
+            "crossGapSessions": self.cross_gap_sessions,
+            "signalAgeSessions": self.signal_age_sessions,
+            "close": self.close,
+            "ema20": self.ema20,
+            "ema50": self.ema50,
+            "ema200": self.ema200,
+            "nextResistance": self.next_resistance,
+            "distanceToResistancePct": self.distance_to_resistance_pct,
+            "ema20VolumeChangePct": self.ema20_volume_change_pct,
+            "ema20VolumeRisen": self.ema20_volume_risen,
+            "ema50VolumeChangePct": self.ema50_volume_change_pct,
+            "ema50VolumeRisen": self.ema50_volume_risen,
         }
 
 
@@ -587,6 +631,187 @@ class MomentumLeaderSetup:
 
 
 @dataclass(frozen=True, slots=True)
+class GapUpMomentumSetup:
+    """One completed session whose open is above the previous close."""
+
+    date: DateType
+    rank: int
+    open: float
+    prior_close: float
+    opening_gap_pct: float
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "date": self.date.isoformat(),
+            "rank": self.rank,
+            "open": self.open,
+            "priorClose": self.prior_close,
+            "openingGapPct": self.opening_gap_pct,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class AmcSetup:
+    """Persisted evidence for one Alpha Momentum Compounder candidate."""
+
+    date: DateType
+    setup_type: str
+    score: int
+    grade: str
+    verdict: str
+    score_breakdown: dict[str, float]
+    close: float
+    entry: float
+    stop_loss: float
+    risk_pct: float
+    expected_target: float
+    target_2r: float
+    target_3r: float
+    risk_reward: float
+    return_1m_pct: float
+    return_3m_pct: float
+    return_6m_pct: float
+    excess_1m_pct: float
+    excess_3m_pct: float
+    excess_6m_pct: float
+    relative_strength_percentile: float
+    revenue_growth_pct: float | None
+    profit_growth_pct: float | None
+    revenue_accelerating: bool | None
+    profit_accelerating: bool | None
+    earnings_period: str | None
+    industry: str
+    industry_members: int
+    industry_return_3m_pct: float
+    industry_return_6m_pct: float
+    stock_vs_industry_3m_pct: float
+    stock_vs_industry_6m_pct: float
+    volume_ratio: float
+    up_down_volume_ratio: float
+    range_contraction_ratio: float
+    volume_contraction_ratio: float
+    atr14: float
+    sma50: float
+    sma100: float
+    sma200: float
+    prior_52_week_high: float
+    market_regime: str
+    exposure_min_pct: int
+    exposure_max_pct: int
+    minimum_holding_sessions: int
+    maximum_holding_sessions: int
+    reasons: tuple[str, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "date": self.date.isoformat(),
+            "setupType": self.setup_type,
+            "score": self.score,
+            "grade": self.grade,
+            "verdict": self.verdict,
+            "scoreBreakdown": dict(self.score_breakdown),
+            "close": self.close,
+            "entry": self.entry,
+            "entrySemantics": "planned_at_latest_completed_close",
+            "stopLoss": self.stop_loss,
+            "riskPct": self.risk_pct,
+            "expectedTarget": self.expected_target,
+            "target2R": self.target_2r,
+            "target3R": self.target_3r,
+            "riskReward": self.risk_reward,
+            "return1mPct": self.return_1m_pct,
+            "return3mPct": self.return_3m_pct,
+            "return6mPct": self.return_6m_pct,
+            "excess1mPct": self.excess_1m_pct,
+            "excess3mPct": self.excess_3m_pct,
+            "excess6mPct": self.excess_6m_pct,
+            "relativeStrengthPercentile": self.relative_strength_percentile,
+            "revenueGrowthPct": self.revenue_growth_pct,
+            "profitGrowthPct": self.profit_growth_pct,
+            "revenueAccelerating": self.revenue_accelerating,
+            "profitAccelerating": self.profit_accelerating,
+            "earningsPeriod": self.earnings_period,
+            "industry": self.industry,
+            "industryMembers": self.industry_members,
+            "industryReturn3mPct": self.industry_return_3m_pct,
+            "industryReturn6mPct": self.industry_return_6m_pct,
+            "stockVsIndustry3mPct": self.stock_vs_industry_3m_pct,
+            "stockVsIndustry6mPct": self.stock_vs_industry_6m_pct,
+            "volumeRatio": self.volume_ratio,
+            "upDownVolumeRatio": self.up_down_volume_ratio,
+            "rangeContractionRatio": self.range_contraction_ratio,
+            "volumeContractionRatio": self.volume_contraction_ratio,
+            "atr14": self.atr14,
+            "sma50": self.sma50,
+            "sma100": self.sma100,
+            "sma200": self.sma200,
+            "prior52WeekHigh": self.prior_52_week_high,
+            "marketRegime": self.market_regime,
+            "exposureMinPct": self.exposure_min_pct,
+            "exposureMaxPct": self.exposure_max_pct,
+            "minimumHoldingSessions": self.minimum_holding_sessions,
+            "maximumHoldingSessions": self.maximum_holding_sessions,
+            "reasons": list(self.reasons),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class FundamentalGrowthSetup:
+    """Pure fundamental growth, quality and valuation evidence."""
+
+    date: DateType
+    score: int
+    grade: str
+    score_breakdown: dict[str, float]
+    revenue_growth_pct: float
+    profit_growth_pct: float
+    revenue_accelerating: bool | None
+    profit_accelerating: bool | None
+    reporting_period: str
+    pe_ratio: float
+    sector_pe_ratio: float
+    pb_ratio: float
+    sector_pb_ratio: float
+    roa_pct: float
+    sector_roa_pct: float
+    roe_pct: float
+    sector_roe_pct: float
+    roce_pct: float
+    sector_roce_pct: float
+    ev_ebitda: float
+    sector_ev_ebitda: float
+    expectation: str
+    watchouts: tuple[str, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "date": self.date.isoformat(),
+            "score": self.score,
+            "grade": self.grade,
+            "scoreBreakdown": dict(self.score_breakdown),
+            "revenueGrowthPct": self.revenue_growth_pct,
+            "profitGrowthPct": self.profit_growth_pct,
+            "revenueAccelerating": self.revenue_accelerating,
+            "profitAccelerating": self.profit_accelerating,
+            "reportingPeriod": self.reporting_period,
+            "peRatio": self.pe_ratio,
+            "sectorPeRatio": self.sector_pe_ratio,
+            "pbRatio": self.pb_ratio,
+            "sectorPbRatio": self.sector_pb_ratio,
+            "roaPct": self.roa_pct,
+            "sectorRoaPct": self.sector_roa_pct,
+            "roePct": self.roe_pct,
+            "sectorRoePct": self.sector_roe_pct,
+            "rocePct": self.roce_pct,
+            "sectorRocePct": self.sector_roce_pct,
+            "evEbitda": self.ev_ebitda,
+            "sectorEvEbitda": self.sector_ev_ebitda,
+            "expectation": self.expectation,
+            "watchouts": list(self.watchouts),
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class SymbolScanResult:
     """Engine verdict for a single instrument.
 
@@ -602,13 +827,17 @@ class SymbolScanResult:
         SetupCandle
         | GoldenCrossSetup
         | EmaCrossoverSetup
+        | EmaClusterCrossSetup
         | EmaPullbackSetup
         | BreakoutSetup
         | WeeklyTrendlineBreakoutSetup
         | SwingConfluenceSetup
         | RallySetup
         | RelativeStrengthBreakoutSetup
-        | MomentumLeaderSetup,
+        | MomentumLeaderSetup
+        | GapUpMomentumSetup
+        | AmcSetup
+        | FundamentalGrowthSetup,
         ...,
     ] = ()
     diagnostic_code: str | None = None

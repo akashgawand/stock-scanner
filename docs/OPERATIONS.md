@@ -58,38 +58,71 @@ The default cap is `MAX_SYMBOLS_PER_WATCHLIST` = **5000**.
 
 ### Preset universes
 
-Four presets build a watchlist for you, each from NSE's own published data:
+The preset picker is sourced from `GET /api/v1/watchlists/presets`. It contains
+the official Nifty broad-market and stock-only sectoral indices, plus derived
+industry groups such as **Industry: Textiles (Nifty Total Market)**. Official
+index presets reproduce the published constituent file exactly and do not
+apply a price filter.
 
 | Preset | Watchlist | What it contains |
 | --- | --- | --- |
-| `nifty100` | Nifty 100 | The index constituents, and nothing else. |
-| `nifty500` | Nifty 500 | The index constituents, and nothing else. |
-| `nse2000` | NSE 2000 | Nifty 500 + Nifty Microcap 250, then topped up from the instrument master to 2,000. |
-| `nse5000` | NSE 5000 | The same seed, topped up to 5,000. |
+| `nifty100` | Nifty 100 | Exact official index membership. |
+| `nifty200` | Nifty 200 | Exact official index membership. |
+| `nifty500` | Nifty 500 | Exact official index membership. |
+| `nse2000` | NSE 2000 | Screened, price-qualified main-board company shares. |
+| `nifty-metal` | Nifty Metal | Exact official sector-index membership. |
+| `industry-textiles` | Industry: Textiles (Nifty Total Market) | Filtered industry members derived from Nifty Total Market. |
 
 ```
-POST /api/v1/watchlists/presets/nse5000
+POST /api/v1/watchlists/presets/nse2000
 ```
 
-Re-posting refreshes the watchlist in place rather than creating a second one,
-so a preset is safe to re-run after an instrument refresh.
+`NSE 2000` is a custom universe, not an official Nifty index. It contains
+exactly 2,000 active NSE main-board `EQ` company shares with `INE` ISINs that
+traded on the latest completed session and closed at or above ₹10. Nifty Total
+Market members and eligible listings from the prior 365 days are retained
+first; remaining places are ranked by 20-session average traded value. Recent
+listings can belong before they have the 800 bars required by the scanner.
 
-Two things to know about `nse5000`:
+Re-posting validates fresh official files and replaces membership atomically.
+Failures leave the saved list unchanged. Audits and source hashes are written
+under `.artifacts/watchlist-audits/`. To prepare and apply every supported
+preset from one reviewed snapshot:
 
-- **The target is a ceiling, not a promise.** NSE lists roughly 3,500 cash
-  equities in total — `EQ` plus the `BE` / `BZ` trade-for-trade series and the
-  `SM` / `ST` SME platform. A 5,000-name NSE-only universe does not exist yet.
-  The preset fills with everything the instrument master currently holds and
-  grows toward its target as NSE lists more. Read `instrumentCount` on the
-  response for what was actually stored.
-- **It reaches past the liquid large caps by design.** SME and trade-for-trade
-  names are thin, and a thin series produces wide, unstable Bollinger Bands on
-  every distance lane — a "setup" in one of them may be a single large trade.
-  See [DATA_NOTES.md](DATA_NOTES.md#7-survivorship-and-coverage).
+```
+python tools/refresh_presets.py refresh-master
+python tools/refresh_presets.py dry-run-all
+python tools/refresh_presets.py apply <path-to-reviewed-batch.json> --sha256 <reviewed-sha256>
+```
 
-Refresh the instrument master (`POST /api/v1/instruments/refresh`) before
-building a preset for the first time. The preset can only select from what the
-master already holds.
+The dry run prints the manifest SHA-256 and saves it beside `batch.json`.
+Review the audit, skipped-index reasons, and source files before applying that
+exact hash. Apply refuses edited, stale, incomplete, or wrong-master batches.
+An index whose published constituents include a suspended or unresolved stock
+is reported as unavailable and can be retried after NSE Indices republishes it.
+
+For a new server, the reviewed memberships are also committed as
+`services/scanner/seeds/watchlist_presets.json`. After deploying the code and
+setting `DATABASE_URL`, run from `services/scanner`:
+
+```powershell
+python -m alembic upgrade head
+python tools/seed_watchlists.py --check
+python tools/seed_watchlists.py --refresh-master
+```
+
+The seed command validates its checksum and the exact 77-list catalog before
+writing. It then resolves every saved ISIN uniquely against an Upstox master
+refreshed within the last 24 hours and installs all lists in one transaction. It is
+safe to run again: existing presets are updated by slug and the retired
+alphabetical `nse5000` list is removed. Rebuild and review a live-source batch
+periodically because index membership and listings change after this seed was
+generated.
+
+Refresh the instrument master (`POST /api/v1/instruments/refresh`) first so new
+listings resolve to current Upstox keys. `NSE 5000` is no longer offered because
+it was an alphabetical provider-master slice rather than an index or screened
+stock universe.
 
 ### Creating one
 
@@ -112,6 +145,8 @@ Always read `unresolved`. A silently dropped symbol will never appear in a scan
 and you will not notice.
 
 Other operations: `GET /api/v1/watchlists`,
+`GET /api/v1/watchlists/summaries`,
+`GET /api/v1/watchlists/presets`,
 `GET /api/v1/watchlists/{id}`,
 `PUT /api/v1/watchlists/{id}/symbols`,
 `DELETE /api/v1/watchlists/{id}`.
@@ -214,15 +249,15 @@ makes it return `INSUFFICIENT_HISTORY_EMA800` for everything.**
 An honest estimate, not a measurement — the real number depends on your network
 and on how aggressively Upstox is rate-limiting at that moment.
 
-The arithmetic: each symbol's six years is fetched in chunks of
-`CANDLE_CHUNK_DAYS` (365), so roughly **six requests per symbol**, run
-`PROVIDER_MAX_CONCURRENCY` (6) symbols at a time.
+The arithmetic: the V3 daily endpoint supports the configured six-year range in
+one `CANDLE_CHUNK_DAYS` window (3650 days), so the initial backfill is roughly
+**one historical request per symbol**, paced to protect the account quota.
 
 | Watchlist size | Rough expectation |
 | --- | --- |
-| 20 symbols | a couple of minutes |
-| 100 symbols | ten minutes or so |
-| 500 symbols | closer to an hour, and rate limiting becomes likely |
+| 20 symbols | under a minute in normal conditions |
+| 100 symbols | a few minutes |
+| 500 symbols | roughly ten minutes at the default historical-request pace |
 
 Start it and leave it. If you see `PROVIDER_RATE_LIMITED`, **lower**
 `PROVIDER_MAX_CONCURRENCY` and restart the sync — already-stored candles are
@@ -260,7 +295,14 @@ alpha and every result comes back `MISSING_BENCHMARK_ALIGNMENT`.
 
 ## 5. Incremental syncs
 
-After the first backfill, a normal sync fetches only what is new.
+After the first backfill, a normal finalized daily sync fetches only what is new.
+Upstox's OHLC V3 endpoint accepts as many as 500 instrument keys per request, so
+the sync groups current instruments into provider-native batches. A 2,000-stock
+universe therefore needs four quote requests, plus at most one for the benchmark.
+
+The fast path runs only after `MARKET_CLOSE_FINALIZATION_HHMM`. Before that cut-off,
+weekly syncs, full syncs, newly added instruments, and gaps older than the two
+daily snapshots exposed by OHLC V3 keep using the historical-candle path.
 
 Incremental sync starts after each instrument's newest stored candle, so stocks
 shared by multiple watchlists are not fetched again for dates already present.
@@ -300,6 +342,20 @@ Two optional fields narrow the report:
 A run that returns zero matches with a `COMPLETED` status is a genuine result:
 nothing in the universe currently has the shape. Raise the minimum score to
 shorten the list, or lower it to see marginal candidates.
+
+### Running the gap-up momentum scanner
+
+Run `gap_up_momentum` after the daily candle is final against any watchlist or
+direct instrument-key universe. Each eligible equity needs only its latest two
+completed daily sessions.
+
+```json
+{"watchlistId": 1, "strategyId": "gap_up_momentum", "sync": true}
+```
+
+Every stock whose latest open is strictly greater than its previous close is
+returned, ordered by opening-gap percentage. No minimum gap, price, liquidity,
+volume, trend, market, gap-hold, score or risk filter is applied.
 
 ### Weekly candles are a separate sync
 

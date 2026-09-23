@@ -32,19 +32,23 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field, replace
-from datetime import UTC, date, datetime
+from dataclasses import asdict, dataclass, field, replace
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from app.api.v1.schemas import (
+    AmcSetupOut,
     BreakoutSetupOut,
     DiagnosticOut,
+    EmaClusterCrossSetupOut,
     EmaCrossoverSetupOut,
     EmaPullbackSetupOut,
     FundamentalEvidenceOut,
+    FundamentalGrowthSetupOut,
+    GapUpMomentumSetupOut,
     GoldenCrossSetupOut,
     LaneOut,
     MatchOut,
@@ -68,12 +72,26 @@ from app.core.errors import (
     ValidationError,
     diagnostic_message,
 )
-from app.data_providers.base import MarketDataProvider, ProviderName
+from app.data_providers.base import (
+    CompanyIncome,
+    FundamentalHistoryPoint,
+    KeyRatio,
+    MarketDataProvider,
+    ProviderName,
+)
 from app.data_providers.csv_provider import csv_instrument_key, parse_candles_csv
 from app.data_providers.instruments import normalize_symbol
-from app.db.models import ScanRun, ScanStatus
-from app.db.repositories import CandleRepo, InstrumentRepo, ScanRepo, ScanResultInput, WatchlistRepo
+from app.db.models import FundamentalSnapshot, ScanRun, ScanStatus
+from app.db.repositories import (
+    CandleRepo,
+    FundamentalSnapshotRepo,
+    InstrumentRepo,
+    ScanRepo,
+    ScanResultInput,
+    WatchlistRepo,
+)
 from app.db.session import session_scope
+from app.scans import amc, fundamental_growth
 from app.scans.calendar import (
     latest_completed_sessions,
     latest_completed_weekly_sessions,
@@ -391,6 +409,7 @@ def _fail_quietly(session: Session, scan_id: UUID, summary: str) -> None:
     """Mark a run FAILED, never masking the original exception with a new one."""
     try:
         ScanRepo(session).fail_run(scan_id, summary)
+        session.commit()
     except Exception:  # pragma: no cover - the original error matters more
         logger.exception("Could not mark scan %s as failed", scan_id)
 
@@ -499,7 +518,13 @@ async def _execute(
 
     failed_sync = {failure.instrument_key: failure for failure in sync_failures}
     excluded_equities: set[str] = set()
-    if strategy.id in (StrategyId.RELATIVE_STRENGTH_BREAKOUT, StrategyId.MOMENTUM_LEADERS):
+    if strategy.id in (
+        StrategyId.RELATIVE_STRENGTH_BREAKOUT,
+        StrategyId.MOMENTUM_LEADERS,
+        StrategyId.ALPHA_MOMENTUM_COMPOUNDER,
+        StrategyId.FUNDAMENTAL_GROWTH,
+        StrategyId.GAP_UP_MOMENTUM,
+    ):
         # INE company ISINs exclude INF fund units; reject unknown classifications.
         excluded_equities = {
             instrument.instrument_key
@@ -557,6 +582,11 @@ async def _execute(
         if strategy.whole_universe
         else items
     )
+    industry_by_key = (
+        _industry_memberships(session, [item[0] for item in ranking_items])
+        if strategy.id is StrategyId.ALPHA_MOMENTUM_COMPOUNDER
+        else {}
+    )
     results = _scan_in_chunks(
         ranking_items,
         benchmark_candles,
@@ -567,6 +597,7 @@ async def _execute(
         run.id,
         secondary_items=secondary_items,
         secondary_window=secondary_window,
+        industry_by_key=industry_by_key,
     )
     ranked_keys = {item[0] for item in ranking_items}
     results.extend(
@@ -616,6 +647,10 @@ async def _execute(
         for result in results
     ]
     if strategy.fundamental_playbook is not None:
+        # Fundamental HTTP work can be long-running. Release candle/run writes so
+        # each newly fetched snapshot can commit independently and survive a later
+        # provider failure or process interruption.
+        session.commit()
         results = await _apply_fundamental_filter(
             session,
             results,
@@ -719,6 +754,7 @@ def _scan_in_chunks(
     *,
     secondary_items: Sequence[tuple[str, str, Sequence[Candle]]] = (),
     secondary_window: Sequence[date] = (),
+    industry_by_key: dict[str, str] | None = None,
 ) -> list[SymbolScanResult]:
     """Run the engine, stamping liveness between batches.
 
@@ -730,7 +766,11 @@ def _scan_in_chunks(
     secondary_by_key = {item[0]: item for item in secondary_items}
     if strategy.whole_universe:
         repo.heartbeat(scan_id)
-        results = strategy.evaluator(items, benchmark_candles, window, scanner)
+        results = (
+            amc.scan_universe(items, benchmark_candles, window, scanner, industry_by_key or {})
+            if strategy.id is StrategyId.ALPHA_MOMENTUM_COMPOUNDER
+            else strategy.evaluator(items, benchmark_candles, window, scanner)
+        )
         repo.heartbeat(scan_id)
         return results
     for start in range(0, len(items), HEARTBEAT_EVERY):
@@ -753,7 +793,7 @@ def _scan_in_chunks(
 async def _apply_fundamental_filter(
     session: Session,
     results: Sequence[SymbolScanResult],
-    playbook: Literal["minervini", "law"],
+    playbook: Literal["minervini", "law", "amc", "fundamental_growth"],
     *,
     provider_factory: ProviderFactory | None,
     settings: Settings,
@@ -782,8 +822,30 @@ async def _apply_fundamental_filter(
             [candidate.instrument_key for candidate in candidates]
         )
     }
+    cached: dict[str, tuple[CompanyIncome, tuple[KeyRatio, ...]]] = {}
+    if playbook == "fundamental_growth":
+        isins = [
+            instrument.isin.strip().upper()
+            for candidate in candidates
+            if (instrument := instruments.get(candidate.instrument_key)) and instrument.isin
+        ]
+        snapshots = FundamentalSnapshotRepo(session).fresh_many(
+            isins,
+            max_age=timedelta(hours=settings.fundamental_cache_ttl_hours),
+        )
+        cached = {
+            isin: decoded
+            for isin, snapshot in snapshots.items()
+            if (decoded := _decode_fundamental_snapshot(snapshot)) is not None
+        }
+        session.commit()
     factory = provider_factory or build_upstox_provider
-    provider = factory(session, settings=settings)
+    needs_provider = playbook != "fundamental_growth" or any(
+        instrument.isin.strip().upper() not in cached
+        for candidate in candidates
+        if (instrument := instruments.get(candidate.instrument_key)) and instrument.isin
+    )
+    provider = factory(session, settings=settings) if needs_provider else None
     semaphore = asyncio.Semaphore(settings.provider_max_concurrency)
 
     async def evaluate(result: SymbolScanResult) -> SymbolScanResult:
@@ -792,19 +854,38 @@ async def _apply_fundamental_filter(
         if not isin:
             return _fundamentals_unavailable(result, "The instrument master has no ISIN.")
         try:
+            if playbook == "fundamental_growth" and isin in cached:
+                income, ratios = cached[isin]
+                return fundamental_growth.apply_fundamentals(result, income, ratios)
             async with semaphore:
+                assert provider is not None
                 if playbook == "minervini":
                     income, holdings = await asyncio.gather(
                         provider.fetch_income_statement(isin),
                         provider.fetch_share_holdings(isin),
                     )
                     evidence = evaluate_minervini(isin, income, holdings, datetime.now(UTC))
-                else:
+                elif playbook == "law":
                     income, ratios = await asyncio.gather(
                         provider.fetch_income_statement(isin),
                         provider.fetch_key_ratios(isin),
                     )
                     evidence = evaluate_law(isin, income, ratios, datetime.now(UTC))
+                elif playbook == "amc":
+                    income = await provider.fetch_income_statement(isin)
+                    return amc.apply_earnings(result, income)
+                else:
+                    income, ratios = await asyncio.gather(
+                        provider.fetch_income_statement(isin),
+                        provider.fetch_key_ratios(isin),
+                    )
+                    with session_scope() as cache_session:
+                        FundamentalSnapshotRepo(cache_session).upsert(
+                            isin,
+                            income_statement=_encode_income(income),
+                            key_ratios=[asdict(ratio) for ratio in ratios],
+                        )
+                    return fundamental_growth.apply_fundamentals(result, income, ratios)
         except FundamentalsUnavailable as exc:
             return _fundamentals_unavailable(result, str(exc))
         except ProviderError as exc:
@@ -827,9 +908,51 @@ async def _apply_fundamental_filter(
     try:
         enriched = await asyncio.gather(*(evaluate(candidate) for candidate in candidates))
     finally:
-        await provider.aclose()
+        if provider is not None:
+            await provider.aclose()
     by_key = {item.instrument_key: item for item in enriched}
     return [by_key.get(result.instrument_key, result) for result in results]
+
+
+def _encode_income(income: CompanyIncome) -> dict[str, Any]:
+    return {
+        "revenue": [asdict(point) for point in income.revenue],
+        "net_profit": [asdict(point) for point in income.net_profit],
+    }
+
+
+def _decode_fundamental_snapshot(
+    snapshot: FundamentalSnapshot,
+) -> tuple[CompanyIncome, tuple[KeyRatio, ...]] | None:
+    try:
+        income = CompanyIncome(
+            revenue=tuple(
+                FundamentalHistoryPoint(**point) for point in snapshot.income_statement["revenue"]
+            ),
+            net_profit=tuple(
+                FundamentalHistoryPoint(**point)
+                for point in snapshot.income_statement["net_profit"]
+            ),
+        )
+        ratios = tuple(KeyRatio(**ratio) for ratio in snapshot.key_ratios)
+    except (KeyError, TypeError, ValueError):
+        return None
+    return income, ratios
+
+
+def _industry_memberships(session: Session, instrument_keys: Sequence[str]) -> dict[str, str]:
+    """Classify requested equities using the installed industry presets."""
+    wanted = set(instrument_keys)
+    memberships: dict[str, str] = {}
+    repo = WatchlistRepo(session)
+    for watchlist in repo.list_all():
+        if not (watchlist.preset_slug or "").startswith("industry-"):
+            continue
+        industry = watchlist.name.removeprefix("Industry: ").split(" (", 1)[0]
+        for key in repo.instrument_keys(watchlist.id):
+            if key in wanted:
+                memberships[key] = industry
+    return memberships
 
 
 def _fundamentals_unavailable(result: SymbolScanResult, reason: str) -> SymbolScanResult:
@@ -1355,7 +1478,13 @@ def build_scan_out(session: Session, scan_id: UUID, *, settings: Settings | None
                     symbol=row.symbol,
                     latest_data_date=row.latest_data_date,
                     setups=[
-                        MomentumLeaderSetupOut.model_validate(setup)
+                        FundamentalGrowthSetupOut.model_validate(setup)
+                        if strategy.id is StrategyId.FUNDAMENTAL_GROWTH
+                        else AmcSetupOut.model_validate(setup)
+                        if strategy.id is StrategyId.ALPHA_MOMENTUM_COMPOUNDER
+                        else GapUpMomentumSetupOut.model_validate(setup)
+                        if strategy.id is StrategyId.GAP_UP_MOMENTUM
+                        else MomentumLeaderSetupOut.model_validate(setup)
                         if strategy.id is StrategyId.MOMENTUM_LEADERS
                         else RelativeStrengthBreakoutSetupOut.model_validate(setup)
                         if strategy.id is StrategyId.RELATIVE_STRENGTH_BREAKOUT
@@ -1363,6 +1492,8 @@ def build_scan_out(session: Session, scan_id: UUID, *, settings: Settings | None
                         if strategy.id is StrategyId.EMA_GOLDEN_CROSS
                         else _ema_crossover_setup_out(setup)
                         if strategy.id is StrategyId.EMA_CROSSOVER
+                        else EmaClusterCrossSetupOut.model_validate(setup)
+                        if strategy.id is StrategyId.EMA_CLUSTER_CROSS
                         else _ema_pullback_setup_out(setup)
                         if strategy.id is StrategyId.DAILY_EMA_PULLBACK
                         else _breakout_setup_out(setup)
@@ -1400,6 +1531,18 @@ def build_scan_out(session: Session, scan_id: UUID, *, settings: Settings | None
                 )
             )
 
+    if strategy.id in (
+        StrategyId.ALPHA_MOMENTUM_COMPOUNDER,
+        StrategyId.FUNDAMENTAL_GROWTH,
+    ):
+        matches.sort(
+            key=lambda match: (
+                -int(getattr(match.setups[0], "score", 0)),
+                -float(getattr(match.setups[0], "risk_reward", 0)),
+                -float(getattr(match.setups[0], "relative_strength_percentile", 0)),
+            )
+        )
+
     watchlist_name: str | None = None
     if run.watchlist_id is not None:
         watchlist = WatchlistRepo(session).get(run.watchlist_id)
@@ -1409,6 +1552,16 @@ def build_scan_out(session: Session, scan_id: UUID, *, settings: Settings | None
     scanner = _scanner_for(run, base)
     strategy_config = run.strategy_config or {}
     average_type = str(strategy_config.get("averageType", "EMA"))
+    ordered_matches = (
+        sorted(
+            matches,
+            key=lambda match: int(getattr(match.setups[0], "rank", len(matches) + 1)),
+        )
+        if strategy.id is StrategyId.GAP_UP_MOMENTUM
+        else matches
+        if strategy.id in (StrategyId.ALPHA_MOMENTUM_COMPOUNDER, StrategyId.FUNDAMENTAL_GROWTH)
+        else sorted(matches, key=lambda match: match.symbol)
+    )
     return ScanOut(
         id=run.id,
         status=run.status,
@@ -1448,7 +1601,7 @@ def build_scan_out(session: Session, scan_id: UUID, *, settings: Settings | None
             matched=run.symbols_matched,
             invalid=max(0, run.symbols_requested - run.symbols_scanned),
         ),
-        matches=sorted(matches, key=lambda match: match.symbol),
+        matches=ordered_matches,
         diagnostics=sorted(diagnostics, key=lambda item: (item.symbol, item.code)),
         error_summary=run.error_summary,
         watchlist_id=run.watchlist_id,

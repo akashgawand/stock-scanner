@@ -37,6 +37,87 @@ export function StrategySummary({
 }: StrategySummaryProps) {
   const isMinervini = strategyId === "minervini_vcp";
   const isLaw = strategyId === "j_law_confluence";
+  if (strategyId === "ema_cluster_cross") {
+    return (
+      <details className={className ?? "rounded-lg border p-4"}>
+        <summary className="cursor-pointer font-medium">
+          EMA 20/50 cluster cross rules
+        </summary>
+        <ol className="mt-4 grid gap-5 text-sm lg:grid-cols-2">
+          <Rule number={1} title="Two bullish crosses">
+            EMA 20 and EMA 50 must each move from at-or-below EMA 200 to above
+            it.
+          </Rule>
+          <Rule number={2} title="Seven-session cluster">
+            The two crossover sessions may be no more than seven completed stock
+            sessions apart.
+          </Rule>
+          <Rule number={3} title="Ten-session recency">
+            Both events must remain inside the latest ten completed market
+            sessions.
+          </Rule>
+          <Rule number={4} title="Context, not a trade plan">
+            Results show volume change and overhead resistance but do not define
+            entry, stop or target.
+          </Rule>
+        </ol>
+      </details>
+    );
+  }
+  if (strategyId === "alpha_momentum_compounder") {
+    return (
+      <details className={className ?? "rounded-lg border p-4"}>
+        <summary className="cursor-pointer font-medium">
+          Alpha Momentum Compounder — AMC 100 rules
+        </summary>
+        <ol className="mt-4 grid gap-5 text-sm lg:grid-cols-2">
+          <Rule number={1} title="Nifty 500 leadership">
+            Require liquidity, ordered SMA 50/100/200, proximity to the 52-week
+            high, and positive 3/6-month excess return.
+          </Rule>
+          <Rule number={2} title="Current earnings catalyst">
+            Revenue growth must reach 20% or net-profit growth 25%; acceleration
+            adds points.
+          </Rule>
+          <Rule number={3} title="Confirmed entry">
+            Use a contracted 3–10 session breakout or a low-volume EMA 10/20
+            pullback reclaim.
+          </Rule>
+          <Rule number={4} title="Asymmetric risk">
+            Reject stops beyond 7%, expected reward below 1.8R, and total scores
+            below 80.
+          </Rule>
+        </ol>
+      </details>
+    );
+  }
+  if (strategyId === "fundamental_growth") {
+    return (
+      <details className={className ?? "rounded-lg border p-4"}>
+        <summary className="cursor-pointer font-medium">
+          Fundamental Growth Rank rules
+        </summary>
+        <ol className="mt-4 grid gap-5 text-sm lg:grid-cols-2">
+          <Rule number={1} title="Business growth">
+            Revenue and net profit must both have positive reported growth;
+            acceleration improves the score.
+          </Rule>
+          <Rule number={2} title="Profitable capital">
+            ROA, ROE and ROCE must be positive and earn more points when they
+            meet or exceed sector benchmarks.
+          </Rule>
+          <Rule number={3} title="Relative valuation">
+            Positive P/E, P/B and EV/EBITDA earn points when they are no higher
+            than their sector benchmarks.
+          </Rule>
+          <Rule number={4} title="Research shortlist">
+            Scores of 60 or more appear. No chart, price target, entry or future
+            profit forecast is part of the result.
+          </Rule>
+        </ol>
+      </details>
+    );
+  }
   if (strategyId === "momentum_leaders") {
     return (
       <details className={className ?? "rounded-lg border p-4"}>

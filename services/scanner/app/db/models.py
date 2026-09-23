@@ -38,6 +38,7 @@ from app.db.base import Base, BigIntPk, JSONType, UtcDateTime, utcnow
 __all__ = [
     "ACTIVE_SCAN_STATUSES",
     "DailyCandle",
+    "FundamentalSnapshot",
     "Instrument",
     "OAuthState",
     "ProviderSyncState",
@@ -198,6 +199,17 @@ class WeeklyCandle(Base):
         return f"<WeeklyCandle {self.instrument_key} {self.session_date}>"
 
 
+class FundamentalSnapshot(Base):
+    """Reusable normalized company fundamentals keyed by ISIN."""
+
+    __tablename__ = "fundamental_snapshots"
+
+    isin: Mapped[str] = mapped_column(String(32), primary_key=True)
+    income_statement: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
+    key_ratios: Mapped[list[dict[str, Any]]] = mapped_column(JSONType, nullable=False, default=list)
+    fetched_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False, default=utcnow)
+
+
 # ---------------------------------------------------------------------------
 # Watchlists
 # ---------------------------------------------------------------------------
@@ -207,10 +219,14 @@ class Watchlist(Base):
     """A named set of instruments the user scans together."""
 
     __tablename__ = "watchlists"
-    __table_args__ = (UniqueConstraint("name", name="uq_watchlists_name"),)
+    __table_args__ = (
+        UniqueConstraint("name", name="uq_watchlists_name"),
+        UniqueConstraint("preset_slug", name="uq_watchlists_preset_slug"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    preset_slug: Mapped[str | None] = mapped_column(String(160), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         UtcDateTime, nullable=False, default=utcnow, onupdate=utcnow

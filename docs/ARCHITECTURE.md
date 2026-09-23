@@ -102,7 +102,10 @@ The available evaluators are:
 | `about_to_breakout` / `breakout_confirmed` | `app/scans/breakout.py` | Daily technical watch and confirmed 20-session breakout stages. |
 | `weekly_trendline_breakout` | `app/scans/weekly_trendline.py` | Latest completed weekly close breaks a descending line supported by at least three prior pivot-high touches. |
 | `ema_crossover` | `app/scans/ema_crossover.py` | The completed bar on which the fast EMA first sits strictly above (or, for `below`, strictly under) the slow one; both lengths, the direction and a daily or weekly timeframe come from the request, and the averages are true exponential ones from `app/indicators/ema.py`, not the simple averages `ema_golden_cross` compares. |
+| `ema_cluster_cross` | `app/scans/ema_cluster_cross.py` | EMA 20 and EMA 50 each cross above EMA 200 no more than seven completed stock sessions apart, with both events inside the latest ten-session window. Results persist crossover-volume changes versus the prior 20-session average and the nearest overhead high from the prior 60 sessions. |
 | `weekly_rally_setup` | `app/scans/rally.py` | A weekly Stage-2 base, reported at two points: `RALLY_SETUP_EARLY` while price is still within 3% under its 26-week resistance with range and volume contracting, and `RALLY_BREAKOUT_CONFIRMED` once a weekly close clears that resistance on at least 1.8x the 20-week average volume. Both carry a 0-100 score; anything under `rally_minimum_score` is not reported at all. |
+| `alpha_momentum_compounder` | `app/scans/amc.py` | Leaders in the selected universe with a confirmed daily breakout or EMA 10/20 reclaim, ranked on a fixed 100-point technical, industry and Upstox earnings score. Only scores of 80 or higher are reported. |
+| `gap_up_momentum` | `app/scans/gap_up_momentum.py` | Stocks whose latest completed session opened above the previous close, ranked by opening-gap percentage. |
 
 ### What the engine decides
 
@@ -186,6 +189,10 @@ class MarketDataProvider(abc.ABC):
         self, instrument_key: str, symbol: str, from_date: date, to_date: date
     ) -> list[NormalizedCandle]: ...
 
+    async def fetch_daily_candles_many(
+        self, requests: Sequence[DailyCandleRequest], *, max_concurrency: int
+    ) -> list[DailyCandleResult]: ...
+
     async def fetch_weekly_candles(
         self, instrument_key: str, symbol: str, from_date: date, to_date: date
     ) -> list[NormalizedCandle]: ...
@@ -202,7 +209,10 @@ Two data types cross the boundary:
   NSE trading date derived from `timestamp` in `Asia/Kolkata`; `timestamp` is
   always timezone-aware.
 
-The sync service depends on this interface, never on `UpstoxProvider`.
+The sync service depends on this interface, never on `UpstoxProvider`. The
+multi-instrument method defaults to the existing per-symbol method, so CSV and
+test providers need no bulk implementation. Upstox overrides it with OHLC V3
+batches for finalized incremental daily syncs.
 
 ### Contract every provider must honour
 
@@ -259,7 +269,7 @@ sequenceDiagram
             SVC-->>API: AuthExpiredError
             API-->>UI: 401 UPSTOX_AUTH_EXPIRED
         else token valid
-            SVC->>UP: fetch daily candles (latest + 5-session overlap)
+            SVC->>UP: fetch finalized daily OHLC batches (historical fallback for gaps)
             UP-->>SVC: candles
             SVC->>DB: upsert candles
         end
@@ -289,6 +299,12 @@ Reading the diagram in words:
    database handle, no HTTP client. It is a function from candles to verdicts.
 6. Results are persisted so a scan can be re-read later without recomputation,
    and returned.
+
+Fundamental Growth scans also persist normalized quarterly income statements
+and key ratios by ISIN. Snapshots younger than `FUNDAMENTAL_CACHE_TTL_HOURS`
+are reused; missing or expired snapshots are refreshed through the provider's
+process-wide request pacer before scoring. Scan-result evidence remains the
+historical record of the values used for each completed run.
 
 A scan that finishes quickly is returned inline as `200`. A longer one returns
 `202` with a `pollUrl` the client polls until the status leaves `PENDING` /
@@ -412,6 +428,7 @@ The live, generated, always-correct list is at
 | `GET` | `/api/v1/scans/latest` | The most recent scan. |
 | `GET` | `/api/v1/scans/{id}` | One scan, including matches and diagnostics. |
 | `POST` | `/api/v1/scans/csv` | Scan an uploaded CSV instead of Upstox data (multipart). |
+| `POST` | `/api/v1/backtests` | Replay one registered strategy over stored history and return standardized signal outcomes, metrics and chart series. |
 | `GET`/`PUT` | `/api/v1/schedule` | Read / change the scheduled-scan settings. |
 
 ---
@@ -430,6 +447,7 @@ The routes, all client-rendered against the API:
 | `/` | Dashboard — connection state, sync, run a scan. |
 | `/watchlists` | Build and edit the universe. |
 | `/scans` | Scan history and matches. |
+| `/backtests` | Historical strategy replay, KPI charts and signal ledger. |
 | `/ema-crossover` | Configurable EMA crossover scan, daily or weekly. |
 | `/rally` | Weekly rally-setup scan: score, stage filter, ranked shortlist. |
 | `/diagnostics` | Why symbols did not match. |

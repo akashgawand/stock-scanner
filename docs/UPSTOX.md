@@ -301,13 +301,22 @@ The scanner defends against this in three ways:
 - Retryable failures — including rate limiting — are retried with exponential
   backoff, controlled by `HTTP_MAX_RETRIES`, `HTTP_BACKOFF_BASE_SECONDS` and
   `HTTP_BACKOFF_MAX_SECONDS`.
-- Incremental syncs fetch only recent sessions, so day-to-day traffic is tiny.
+- Finalized incremental daily syncs use OHLC V3 batches of up to 500 instruments,
+  so day-to-day traffic is only a handful of requests even for a large universe.
+- Initial backfills, weekly candles, and multi-session repairs retain the paced
+  historical-candle path.
+- Fundamental requests use that same process-wide pacer. Normalized quarterly
+  income statements and key ratios are cached by ISIN for seven days by default,
+  so repeated Fundamental Growth scans fetch only missing or expired companies.
 
 If you hit rate limits during the initial backfill, **lower**
 `PROVIDER_MAX_CONCURRENCY` (to 3, or 2) and try again. Raising it is the usual
 way to make things worse. Current published limits are on the
 [Upstox API documentation](https://upstox.com/developer/api-documentation/);
 they change, so do not hard-code assumptions about them.
+
+Change fundamental freshness with `FUNDAMENTAL_CACHE_TTL_HOURS`; do not raise
+request concurrency to force a large uncached universe through more quickly.
 
 ---
 

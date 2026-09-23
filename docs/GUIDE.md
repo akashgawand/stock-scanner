@@ -342,6 +342,14 @@ Only **completed** bars are checked, by the same rule as everywhere else: today'
 
 > **It reports the crossing, not the state.** A stock whose fast EMA has sat above its slow EMA for six months does not appear — it crossed long before your window. Only the bar where the two averages actually swapped places counts, and it is judged against the bar immediately before it. Worth knowing if you compare strategies: these are **true exponential** averages, seeded the way TradingView seeds `ta.ema`, while the separate **SMA golden cross** strategy compares **simple** averages, on daily candles only, with lengths taken from settings rather than from your request. The same 50/200 pair will not give you the same dates.
 
+The separate **EMA 20/50 cluster cross** strategy is a fixed daily watchlist. It
+requires EMA 20 and EMA 50 to each cross above EMA 200 within seven completed
+stock sessions of one another, and keeps the paired signal visible for the
+latest ten completed market sessions. Its results table shows how volume on
+each crossover changed versus that stock's preceding 20-session average and
+the nearest overhead high seen during the prior 60 sessions. These are context
+fields, not entry, stop or target rules.
+
 ### The rally scanner
 
 **`/rally`** looks for one specific shape, and it is worth stating the whole
@@ -603,6 +611,7 @@ Stated plainly so you know where the edges are:
 | `/` | Connection status, sync, run scan, data freshness |
 | `/watchlists` | Build and edit watchlists, resolve symbols |
 | `/scans` | Matches, filters, row detail, CSV export |
+| `/backtests` | Replay any registered strategy over stored candles with equity, drawdown, monthly returns and signal metrics |
 | `/ema-crossover` | Two-EMA crossover scan on daily or weekly candles |
 | `/rally` | Weekly rally setups, scored and ranked, before and after the breakout |
 | `/diagnostics` | Skipped stocks and why |

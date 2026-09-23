@@ -310,6 +310,7 @@ function strategyRunnerRoute(strategyId: string): string {
   if (strategyId === "ema_crossover") return "/ema-crossover";
   if (strategyId === "weekly_rally_setup") return "/rally";
   if (
+    strategyId === "alpha_momentum_compounder" ||
     strategyId === "daily_ema_pullback" ||
     strategyId === "swing_confluence" ||
     strategyId === "minervini_vcp" ||

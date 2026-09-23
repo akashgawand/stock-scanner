@@ -5,11 +5,15 @@ import { DiagnosticsTable } from "@/components/diagnostics-table";
 import { ScanResultView } from "@/components/scan-result-view";
 import { SessionWarning } from "@/components/session-warning";
 import {
+  makeAmcSetup,
   makeDataStatus,
   makeBreakoutSetup,
   makeDiagnostic,
   makeEmaPullbackSetup,
+  makeEmaClusterCrossSetup,
+  makeFundamentalGrowthSetup,
   makeGoldenCrossSetup,
+  makeGapUpMomentumSetup,
   makeMatch,
   makeScan,
   makeSwingConfluenceSetup,
@@ -32,6 +36,88 @@ vi.mock("next/link", () => ({
 }));
 
 describe("ScanResultView — partial scans", () => {
+  it("renders gap-up opens in descending gap order", () => {
+    render(
+      <ScanResultView
+        scan={makeScan({
+          strategyId: "gap_up_momentum",
+          strategyName: "Gap-up momentum (3–5 days)",
+          matches: [
+            makeMatch({
+              symbol: "SECOND",
+              instrumentKey: "NSE_EQ|SECOND",
+              setups: [makeGapUpMomentumSetup({ rank: 2, openingGapPct: 2 })],
+            }),
+            makeMatch({
+              symbol: "FIRST",
+              instrumentKey: "NSE_EQ|FIRST",
+              setups: [makeGapUpMomentumSetup({ rank: 1 })],
+            }),
+          ],
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByText(/opened above the previous close/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("4.08%")).toBeInTheDocument();
+    const symbols = screen.getAllByText(/^(FIRST|SECOND)$/);
+    expect(symbols.map((node) => node.textContent)).toEqual([
+      "FIRST",
+      "SECOND",
+    ]);
+  });
+
+  it("renders AMC ranking, evidence and risk-sized quantity", () => {
+    render(
+      <ScanResultView
+        scan={makeScan({
+          strategyId: "alpha_momentum_compounder",
+          strategyName: "Alpha Momentum Compounder — AMC 100",
+          matches: [makeMatch({ symbol: "APOLLO", setups: [makeAmcSetup()] })],
+        })}
+      />,
+    );
+
+    expect(screen.getByText("92/100 · A+")).toBeInTheDocument();
+    expect(screen.getByText("Shortlist #1")).toBeInTheDocument();
+    expect(screen.getByText(/Revenue 24.00%/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/200 shares · .* planned risk/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/GREEN market/)).toBeInTheDocument();
+  });
+
+  it("renders and filters the separate fundamentals-only ranking", () => {
+    render(
+      <ScanResultView
+        scan={makeScan({
+          strategyId: "fundamental_growth",
+          strategyName: "Fundamental Growth Rank",
+          matches: [
+            makeMatch({
+              symbol: "ACME",
+              setups: [makeFundamentalGrowthSetup()],
+            }),
+          ],
+        })}
+      />,
+    );
+
+    expect(screen.getByText("100/100 · A+")).toBeInTheDocument();
+    expect(screen.getByText(/P\/E 22.00 \/ 28.00/)).toBeInTheDocument();
+    expect(screen.getByText(/ROCE 24.00 \/ 18.00/)).toBeInTheDocument();
+    expect(screen.getByText(/Price, momentum, volume/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Max P/E"), {
+      target: { value: "20" },
+    });
+    expect(
+      screen.getByText("No company meets these fundamental filters"),
+    ).toBeInTheDocument();
+  });
+
   it("renders the relative-strength plan and recalculates sizing without assuming a fill", () => {
     render(
       <ScanResultView
@@ -234,6 +320,41 @@ describe("ScanResultView — partial scans", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("223.00")).toBeInTheDocument();
     expect(screen.getByText(/daily close below EMA 50/i)).toBeInTheDocument();
+  });
+
+  it("renders paired EMA cross resistance and volume evidence", () => {
+    render(
+      <ScanResultView
+        scan={makeScan({
+          strategyId: "ema_cluster_cross",
+          strategyName: "EMA 20/50 cluster cross",
+          matches: [
+            makeMatch({
+              symbol: "PAIR",
+              instrumentKey: "NSE_EQ|PAIR",
+              setups: [makeEmaClusterCrossSetup()],
+            }),
+          ],
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByRole("region", {
+        name: "EMA 20/50 cluster cross matches, scrollable horizontally",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "Next resistance" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("+42.50%")).toBeInTheDocument();
+    expect(screen.getByText("-8.25%")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Increased vs prior 20-session average/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Not increased vs prior 20-session average/),
+    ).toBeInTheDocument();
   });
 
   it("shows that a newest pullback signal is waiting for the next open", () => {

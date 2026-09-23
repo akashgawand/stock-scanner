@@ -51,7 +51,7 @@ import {
   getDataStatus,
   getLatestScan,
   listStrategies,
-  listWatchlists,
+  listWatchlistSummaries,
   refreshInstruments,
   stopDataSync,
   syncData,
@@ -84,7 +84,10 @@ export function DashboardClient() {
   ).includes(strategyId);
 
   const auth = useAsync((signal) => getAuthStatus({ signal }), []);
-  const watchlists = useAsync((signal) => listWatchlists({ signal }), []);
+  const watchlists = useAsync(
+    (signal) => listWatchlistSummaries({ signal }),
+    [],
+  );
   const strategies = useAsync((signal) => listStrategies({ signal }), []);
 
   // The catalog is the authority on which candles a strategy reads. Hard-coding

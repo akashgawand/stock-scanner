@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+from app.db.models import ScanStatus
+from app.db.repositories import ScanRepo, WatchlistRepo
 from app.db.session import get_session
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 from tests.api.conftest import UNKNOWN_ORIGIN, WEB_ORIGIN
 
@@ -69,6 +72,25 @@ def test_ready_is_503_when_the_database_is_unreachable(app: FastAPI, client: Tes
 
     assert response.status_code == 503
     assert response.json()["database"] is False
+
+
+def test_startup_reaps_pending_scan_from_previous_process(app: FastAPI, db: Session) -> None:
+    watchlist = WatchlistRepo(db).create("Interrupted")
+    run = ScanRepo(db).create_run(
+        source="UPSTOX",
+        watchlist_id=watchlist.id,
+        settings_snapshot={},
+        strategy_id="ema_crossover",
+    )
+    db.commit()
+
+    with TestClient(app):
+        pass
+
+    db.refresh(run)
+    assert run.status == ScanStatus.FAILED
+    assert run.error_summary == "Scan abandoned because the application restarted."
+    assert ScanRepo(db).has_active_run(watchlist.id) is None
 
 
 def test_every_response_carries_a_request_id(client: TestClient) -> None:

@@ -129,6 +129,7 @@ class WatchlistSymbolsUpdate(ApiModel):
 class WatchlistOut(ApiModel):
     id: int
     name: str
+    preset_slug: str | None = None
     created_at: datetime
     updated_at: datetime
     instrument_count: int = 0
@@ -138,6 +139,32 @@ class WatchlistOut(ApiModel):
 
 class WatchlistListResponse(ApiModel):
     watchlists: list[WatchlistOut]
+
+
+class WatchlistSummaryOut(ApiModel):
+    id: int
+    name: str
+    preset_slug: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    instrument_count: int = 0
+
+
+class WatchlistSummaryListResponse(ApiModel):
+    watchlists: list[WatchlistSummaryOut]
+
+
+class PresetCatalogItem(ApiModel):
+    slug: str
+    name: str
+    group: Literal["custom", "broad", "sectoral", "industry"]
+    provenance: Literal["screened", "official", "derived"]
+    description: str
+    price_filtered: bool
+
+
+class PresetCatalogResponse(ApiModel):
+    presets: list[PresetCatalogItem]
 
 
 # ---------------------------------------------------------------------------
@@ -249,9 +276,13 @@ StrategyIdLiteral = Literal[
     "minervini_vcp",
     "j_law_confluence",
     "ema_crossover",
+    "ema_cluster_cross",
     "weekly_rally_setup",
     "relative_strength_breakout",
     "momentum_leaders",
+    "alpha_momentum_compounder",
+    "fundamental_growth",
+    "gap_up_momentum",
 ]
 
 
@@ -269,6 +300,73 @@ class StrategyOut(ApiModel):
 
 class StrategyListResponse(ApiModel):
     strategies: list[StrategyOut]
+
+
+class BacktestRequest(ApiModel):
+    watchlist_id: int = Field(gt=0)
+    strategy_id: StrategyIdLiteral
+    start_date: date
+    end_date: date
+    holding_bars: int = Field(default=20, ge=1, le=60)
+    initial_capital: float = Field(default=100_000, gt=0, le=1_000_000_000)
+
+
+class BacktestTradeOut(ApiModel):
+    symbol: str
+    instrument_key: str
+    signal_date: date
+    entry_date: date
+    exit_date: date
+    entry_price: float
+    exit_price: float
+    return_pct: float
+    won: bool
+
+
+class BacktestPointOut(ApiModel):
+    date: date
+    value: float
+
+
+class BacktestMonthOut(ApiModel):
+    month: str
+    return_pct: float
+
+
+class BacktestSummaryOut(ApiModel):
+    initial_capital: float
+    ending_capital: float
+    total_return_pct: float
+    benchmark_return_pct: float
+    signals: int
+    wins: int
+    losses: int
+    win_rate_pct: float
+    average_return_pct: float
+    median_return_pct: float
+    best_return_pct: float
+    worst_return_pct: float
+    profit_factor: float | None
+    max_drawdown_pct: float
+
+
+class BacktestOut(ApiModel):
+    strategy_id: StrategyIdLiteral
+    strategy_name: str
+    watchlist_id: int
+    timeframe: Literal["day", "week"]
+    start_date: date
+    end_date: date
+    holding_bars: int
+    evaluated_sessions: int
+    evaluated_symbols: int
+    technical_proxy: bool
+    summary: BacktestSummaryOut
+    equity_curve: list[BacktestPointOut]
+    drawdown_curve: list[BacktestPointOut]
+    monthly_returns: list[BacktestMonthOut]
+    trades: list[BacktestTradeOut]
+    limitations: list[str]
 
 
 class ScanCreateRequest(ApiModel):
@@ -353,6 +451,24 @@ class EmaCrossoverSetupOut(ApiModel):
     separation_pct: float
 
 
+class EmaClusterCrossSetupOut(ApiModel):
+    date: DateType
+    ema20_cross_date: DateType = Field(alias="ema20CrossDate")
+    ema50_cross_date: DateType = Field(alias="ema50CrossDate")
+    cross_gap_sessions: int
+    signal_age_sessions: int
+    close: float
+    ema20: float
+    ema50: float
+    ema200: float
+    next_resistance: float | None = None
+    distance_to_resistance_pct: float | None = None
+    ema20_volume_change_pct: float | None = Field(default=None, alias="ema20VolumeChangePct")
+    ema20_volume_risen: bool | None = Field(default=None, alias="ema20VolumeRisen")
+    ema50_volume_change_pct: float | None = Field(default=None, alias="ema50VolumeChangePct")
+    ema50_volume_risen: bool | None = Field(default=None, alias="ema50VolumeRisen")
+
+
 class EmaPullbackSetupOut(ApiModel):
     date: DateType
     low: float
@@ -431,6 +547,91 @@ class MomentumLeaderSetupOut(ApiModel):
     reference_target: float
     minimum_holding_sessions: int
     maximum_holding_sessions: int
+
+
+class GapUpMomentumSetupOut(ApiModel):
+    date: DateType
+    rank: int = Field(ge=1)
+    open: float
+    prior_close: float
+    opening_gap_pct: float
+
+
+class AmcSetupOut(ApiModel):
+    date: DateType
+    setup_type: Literal["EARNINGS_BREAKOUT", "MOMENTUM_PULLBACK"]
+    score: int = Field(ge=80, le=100)
+    grade: Literal["A+", "A", "B+"]
+    verdict: Literal["HIGH_QUALITY_CANDIDATE"]
+    score_breakdown: dict[str, float]
+    close: float
+    entry: float
+    entry_semantics: Literal["planned_at_latest_completed_close"]
+    stop_loss: float
+    risk_pct: float
+    expected_target: float
+    target_2r: float = Field(alias="target2R")
+    target_3r: float = Field(alias="target3R")
+    risk_reward: float
+    return_1m_pct: float = Field(alias="return1mPct")
+    return_3m_pct: float = Field(alias="return3mPct")
+    return_6m_pct: float = Field(alias="return6mPct")
+    excess_1m_pct: float = Field(alias="excess1mPct")
+    excess_3m_pct: float = Field(alias="excess3mPct")
+    excess_6m_pct: float = Field(alias="excess6mPct")
+    relative_strength_percentile: float
+    revenue_growth_pct: float | None = None
+    profit_growth_pct: float | None = None
+    revenue_accelerating: bool | None = None
+    profit_accelerating: bool | None = None
+    earnings_period: str | None = None
+    industry: str
+    industry_members: int
+    industry_return_3m_pct: float = Field(alias="industryReturn3mPct")
+    industry_return_6m_pct: float = Field(alias="industryReturn6mPct")
+    stock_vs_industry_3m_pct: float = Field(alias="stockVsIndustry3mPct")
+    stock_vs_industry_6m_pct: float = Field(alias="stockVsIndustry6mPct")
+    volume_ratio: float
+    up_down_volume_ratio: float
+    range_contraction_ratio: float
+    volume_contraction_ratio: float
+    atr14: float
+    sma50: float
+    sma100: float
+    sma200: float
+    prior_52_week_high: float
+    market_regime: Literal["GREEN", "YELLOW", "RED"]
+    exposure_min_pct: int
+    exposure_max_pct: int
+    minimum_holding_sessions: int
+    maximum_holding_sessions: int
+    reasons: list[str]
+
+
+class FundamentalGrowthSetupOut(ApiModel):
+    date: DateType
+    score: int = Field(ge=60, le=100)
+    grade: Literal["A+", "A", "B"]
+    score_breakdown: dict[str, float]
+    revenue_growth_pct: float
+    profit_growth_pct: float
+    revenue_accelerating: bool | None = None
+    profit_accelerating: bool | None = None
+    reporting_period: str
+    pe_ratio: float
+    sector_pe_ratio: float
+    pb_ratio: float
+    sector_pb_ratio: float
+    roa_pct: float
+    sector_roa_pct: float
+    roe_pct: float
+    sector_roe_pct: float
+    roce_pct: float
+    sector_roce_pct: float
+    ev_ebitda: float
+    sector_ev_ebitda: float
+    expectation: str
+    watchouts: list[str]
 
 
 class BreakoutSetupOut(ApiModel):
@@ -573,6 +774,7 @@ class MatchOut(ApiModel):
         SetupOut
         | GoldenCrossSetupOut
         | EmaCrossoverSetupOut
+        | EmaClusterCrossSetupOut
         | EmaPullbackSetupOut
         | BreakoutSetupOut
         | WeeklyTrendlineBreakoutSetupOut
@@ -580,6 +782,9 @@ class MatchOut(ApiModel):
         | RallySetupOut
         | RelativeStrengthBreakoutSetupOut
         | MomentumLeaderSetupOut
+        | GapUpMomentumSetupOut
+        | AmcSetupOut
+        | FundamentalGrowthSetupOut
     ]
 
 

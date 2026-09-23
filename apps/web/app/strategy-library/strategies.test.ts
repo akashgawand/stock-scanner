@@ -15,9 +15,13 @@ describe("strategy library definitions", () => {
       "minervini_vcp",
       "j_law_confluence",
       "ema_crossover",
+      "ema_cluster_cross",
       "weekly_rally_setup",
       "relative_strength_breakout",
       "momentum_leaders",
+      "alpha_momentum_compounder",
+      "fundamental_growth",
+      "gap_up_momentum",
     ]);
 
     for (const strategy of STRATEGY_GUIDES) {

@@ -84,6 +84,10 @@ def test_scan_schemas_are_camel_case(client: TestClient) -> None:
     assert "volumeRatio" in schemas["BreakoutSetupOut"]["properties"]
     assert "trendlineValue" in schemas["WeeklyTrendlineBreakoutSetupOut"]["properties"]
     assert "touches" in schemas["WeeklyTrendlineBreakoutSetupOut"]["properties"]
+    gap_properties = schemas["GapUpMomentumSetupOut"]["properties"]
+    assert "openingGapPct" in gap_properties
+    assert "priorClose" in gap_properties
+    assert "scoreBreakdown" not in gap_properties
 
 
 def test_strategy_catalog_exposes_stable_ids(client: TestClient) -> None:
@@ -100,9 +104,13 @@ def test_strategy_catalog_exposes_stable_ids(client: TestClient) -> None:
         "minervini_vcp",
         "j_law_confluence",
         "ema_crossover",
+        "ema_cluster_cross",
         "weekly_rally_setup",
         "relative_strength_breakout",
         "momentum_leaders",
+        "alpha_momentum_compounder",
+        "fundamental_growth",
+        "gap_up_momentum",
     ]
     assert body["strategies"][1]["requiredHistoryBars"] == 201
     assert body["strategies"][2]["requiredHistoryBars"] == 201
@@ -126,6 +134,10 @@ def test_strategy_catalog_exposes_stable_ids(client: TestClient) -> None:
         False,
         False,
         False,
+        False,
+        False,
+        False,
+        False,
     ]
     assert [strategy["requiresFundamentals"] for strategy in body["strategies"]] == [
         False,
@@ -141,13 +153,17 @@ def test_strategy_catalog_exposes_stable_ids(client: TestClient) -> None:
         False,
         False,
         False,
+        False,
+        True,
+        True,
+        False,
     ]
     assert body["strategies"][7]["supportsCsv"] is False
     assert body["strategies"][8]["supportsCsv"] is False
     # The rally scanner is weekly-only and needs 60 completed weeks before it
     # can reach a verdict on the merits.
-    assert body["strategies"][10]["timeframe"] == "week"
-    assert body["strategies"][10]["requiredHistoryBars"] == 60
+    assert body["strategies"][11]["timeframe"] == "week"
+    assert body["strategies"][11]["requiredHistoryBars"] == 60
 
 
 def test_a_real_scan_response_is_camel_case(client: TestClient, db: Session) -> None:

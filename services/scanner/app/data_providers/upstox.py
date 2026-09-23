@@ -10,6 +10,13 @@ Historical daily candles (V3)::
     {"status": "success",
      "data": {"candles": [["2025-01-01T00:00:00+05:30", o, h, l, c, volume, oi], ...]}}
 
+Finalized incremental daily snapshots use the bulk OHLC V3 endpoint::
+
+    GET {api_base}/v3/market-quote/ohlc?instrument_key=<comma-separated-keys>&interval=1d
+
+The response carries ``prev_ohlc`` and ``live_ohlc`` with millisecond timestamps.
+The sync service only selects this path after its configured market finalization.
+
 ``instrument_key`` contains a ``|`` and is percent-encoded into the path
 (``NSE_EQ%7CINE848E01016``), exactly as the documented sample request shows.
 The documented sample is small and its ordering is not authoritative, and the
@@ -41,6 +48,8 @@ from app.core.config import IST, Settings, get_settings
 from app.core.errors import ErrorCode, NotConnectedError, ProviderError, ValidationError
 from app.data_providers.base import (
     CompanyIncome,
+    DailyCandleRequest,
+    DailyCandleResult,
     FundamentalHistoryPoint,
     InstrumentRecord,
     KeyRatio,
@@ -54,6 +63,7 @@ from app.data_providers.http import ResilientClient
 logger = logging.getLogger(__name__)
 
 CANDLE_INTERVAL = "1"
+OHLC_QUOTE_BATCH_SIZE = 500
 QUOTA_COOLDOWN_SECONDS = 30 * 60
 
 
@@ -402,6 +412,71 @@ def normalize_candle_rows(
     return [by_session[key] for key in sorted(by_session)]
 
 
+def normalize_ohlc_quote(
+    raw: Any,
+    *,
+    instrument_key: str,
+    symbol: str,
+    fetched_at: datetime,
+) -> list[NormalizedCandle]:
+    """Normalize the daily ``prev_ohlc`` and ``live_ohlc`` quote snapshots."""
+    if not isinstance(raw, dict):
+        raise _bad_response(
+            "Upstox OHLC quote is not a JSON object.", instrument_key=instrument_key
+        )
+
+    by_session: dict[date, NormalizedCandle] = {}
+    for field in ("prev_ohlc", "live_ohlc"):
+        candle = raw.get(field)
+        if candle is None:
+            continue
+        if not isinstance(candle, dict):
+            raise _bad_response(
+                f"Upstox OHLC quote field '{field}' is not an object.",
+                instrument_key=instrument_key,
+            )
+        timestamp_ms = candle.get("ts")
+        if isinstance(timestamp_ms, bool) or not isinstance(timestamp_ms, int | float):
+            raise _bad_response(
+                f"Upstox OHLC quote field '{field}.ts' is not a Unix timestamp.",
+                instrument_key=instrument_key,
+            )
+        try:
+            timestamp = datetime.fromtimestamp(float(timestamp_ms) / 1000, tz=UTC)
+        except (OSError, OverflowError, ValueError) as exc:
+            raise _bad_response(
+                f"Upstox OHLC quote field '{field}.ts' is not a valid Unix timestamp.",
+                instrument_key=instrument_key,
+            ) from exc
+
+        open_ = _parse_price(candle.get("open"), field="open", instrument_key=instrument_key)
+        high = _parse_price(candle.get("high"), field="high", instrument_key=instrument_key)
+        low = _parse_price(candle.get("low"), field="low", instrument_key=instrument_key)
+        close = _parse_price(candle.get("close"), field="close", instrument_key=instrument_key)
+        if not low <= min(open_, close) <= max(open_, close) <= high:
+            raise _invalid_candle(
+                "Upstox OHLC quote has an inconsistent OHLC range.",
+                instrument_key=instrument_key,
+            )
+        session_date = timestamp.astimezone(IST).date()
+        by_session[session_date] = NormalizedCandle(
+            instrument_key=instrument_key,
+            symbol=symbol,
+            session_date=session_date,
+            timestamp=timestamp,
+            open=open_,
+            high=high,
+            low=low,
+            close=close,
+            volume=_parse_volume(candle.get("volume"), instrument_key=instrument_key),
+            open_interest=None,
+            provider=ProviderName.UPSTOX.value,
+            fetched_at=fetched_at,
+        )
+
+    return [by_session[key] for key in sorted(by_session)]
+
+
 def _chunk_ranges(from_date: date, to_date: date, chunk_days: int) -> list[tuple[date, date]]:
     """Split ``[from_date, to_date]`` into inclusive windows of ``chunk_days``."""
     span = max(1, int(chunk_days))
@@ -418,6 +493,7 @@ class UpstoxProvider(MarketDataProvider):
     """Market data from Upstox."""
 
     name = ProviderName.UPSTOX
+    daily_candle_batch_size = OHLC_QUOTE_BATCH_SIZE
 
     def __init__(
         self,
@@ -519,6 +595,87 @@ class UpstoxProvider(MarketDataProvider):
             chunk_days=self._settings.candle_chunk_days,
         )
 
+    async def fetch_daily_candles_many(
+        self,
+        requests: Sequence[DailyCandleRequest],
+        *,
+        max_concurrency: int,
+    ) -> list[DailyCandleResult]:
+        """Fetch finalized daily snapshots through Upstox's bulk OHLC V3 API."""
+        del max_concurrency  # One provider-native request already covers the whole batch.
+        if not requests:
+            return []
+        if len(requests) > OHLC_QUOTE_BATCH_SIZE:
+            raise ValidationError(
+                f"Upstox OHLC batches may contain at most {OHLC_QUOTE_BATCH_SIZE} instruments."
+            )
+        if self._cancelled is not None and self._cancelled.is_set():
+            raise asyncio.CancelledError
+
+        headers = self._auth_headers()
+        fetched_at = datetime.now(UTC)
+        try:
+            payload = await self._client.request_json(
+                "GET",
+                "/v3/market-quote/ohlc",
+                headers=headers,
+                params={
+                    "instrument_key": ",".join(request.instrument_key for request in requests),
+                    "interval": "1d",
+                },
+            )
+            quotes = _extract_ohlc_quotes(payload)
+        except Exception as exc:
+            return [
+                DailyCandleResult(
+                    instrument_key=request.instrument_key,
+                    symbol=request.symbol,
+                    error=exc,
+                )
+                for request in requests
+            ]
+
+        results: list[DailyCandleResult] = []
+        for request in requests:
+            raw = quotes.get(request.instrument_key)
+            if raw is None:
+                results.append(
+                    DailyCandleResult(
+                        instrument_key=request.instrument_key,
+                        symbol=request.symbol,
+                    )
+                )
+                continue
+            try:
+                candles = tuple(
+                    candle
+                    for candle in normalize_ohlc_quote(
+                        raw,
+                        instrument_key=request.instrument_key,
+                        symbol=request.symbol,
+                        fetched_at=fetched_at,
+                    )
+                    if request.from_date <= candle.session_date <= request.to_date
+                )
+            except Exception as exc:
+                results.append(
+                    DailyCandleResult(
+                        instrument_key=request.instrument_key,
+                        symbol=request.symbol,
+                        error=exc,
+                    )
+                )
+                continue
+            results.append(
+                DailyCandleResult(
+                    instrument_key=request.instrument_key,
+                    symbol=request.symbol,
+                    candles=candles,
+                )
+            )
+        logger.info("Fetched daily OHLC snapshots for %d instruments", len(results))
+        return results
+
     async def fetch_weekly_candles(
         self,
         instrument_key: str,
@@ -540,6 +697,7 @@ class UpstoxProvider(MarketDataProvider):
 
     async def fetch_income_statement(self, isin: str) -> CompanyIncome:
         encoded = self._fundamental_isin(isin)
+        await self._pacer.wait(self._cancelled)
         payload = await self._client.request_json(
             "GET",
             f"/v2/fundamentals/{encoded}/income-statement",
@@ -550,6 +708,7 @@ class UpstoxProvider(MarketDataProvider):
 
     async def fetch_share_holdings(self, isin: str) -> tuple[ShareHolding, ...]:
         encoded = self._fundamental_isin(isin)
+        await self._pacer.wait(self._cancelled)
         payload = await self._client.request_json(
             "GET",
             f"/v2/fundamentals/{encoded}/share-holdings",
@@ -559,6 +718,7 @@ class UpstoxProvider(MarketDataProvider):
 
     async def fetch_key_ratios(self, isin: str) -> tuple[KeyRatio, ...]:
         encoded = self._fundamental_isin(isin)
+        await self._pacer.wait(self._cancelled)
         payload = await self._client.request_json(
             "GET",
             f"/v2/fundamentals/{encoded}/key-ratios",
@@ -660,6 +820,30 @@ def _extract_candle_rows(payload: Any, *, instrument_key: str) -> list[Any]:
             instrument_key=instrument_key,
         )
     return candles
+
+
+def _extract_ohlc_quotes(payload: Any) -> dict[str, dict[str, Any]]:
+    """Index a V3 OHLC response by its canonical ``instrument_token`` value."""
+    if not isinstance(payload, dict):
+        raise _bad_response("Upstox OHLC response is not a JSON object.")
+    status = payload.get("status")
+    if isinstance(status, str) and status.lower() not in {"success", "ok"}:
+        raise _bad_response(f"Upstox OHLC response reported status '{status}'.")
+    data = payload.get("data")
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise _bad_response("Upstox OHLC response has no 'data' object.")
+
+    quotes: dict[str, dict[str, Any]] = {}
+    for raw in data.values():
+        if not isinstance(raw, dict):
+            raise _bad_response("Upstox OHLC response contains a non-object quote.")
+        instrument_key = raw.get("instrument_token")
+        if not isinstance(instrument_key, str) or not instrument_key.strip():
+            raise _bad_response("Upstox OHLC quote is missing its instrument token.")
+        quotes[instrument_key.strip()] = raw
+    return quotes
 
 
 def decompress_master(payload: bytes) -> bytes:

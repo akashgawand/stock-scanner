@@ -427,13 +427,14 @@ hard-coded in the provider.
 | `HTTP_BACKOFF_BASE_SECONDS` | First retry delay; grows exponentially. | `0.5` |
 | `HTTP_BACKOFF_MAX_SECONDS` | Ceiling on the retry delay. | `20.0` |
 | `PROVIDER_MAX_CONCURRENCY` | How many symbols are fetched from Upstox in parallel. Raising this makes backfills faster **and makes rate limiting far more likely**. | `6` |
+| `FUNDAMENTAL_CACHE_TTL_HOURS` | How long normalized income statements and key ratios are reused before refresh. | `168` (7 days) |
 
 ### Data sync
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `BACKFILL_YEARS` | Calendar years of daily history fetched on a first (full) sync. Six years is the minimum that reliably clears EMA 800 plus warm-up — see [docs/OPERATIONS.md](OPERATIONS.md#the-initial-six-year-backfill). Lowering it will cause `INSUFFICIENT_HISTORY_EMA800`. | `6` |
-| `CANDLE_CHUNK_DAYS` | Size of each date range requested from Upstox during a backfill. Providers cap how much history one call may return. | `365` |
+| `CANDLE_CHUNK_DAYS` | Size of each date range requested from Upstox during a backfill. The 3650-day default fits the supported daily-history window in one request. | `3650` |
 
 ### Market calendar
 

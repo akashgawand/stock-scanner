@@ -7,12 +7,16 @@
  */
 
 import type {
+  AmcSetupOut,
   AuthStatusResponse,
   BreakoutSetupOut,
   DataStatusResponse,
   DiagnosticOut,
   EmaCrossoverSetupOut,
+  EmaClusterCrossSetupOut,
   EmaPullbackSetupOut,
+  FundamentalGrowthSetupOut,
+  GapUpMomentumSetupOut,
   GoldenCrossSetupOut,
   InstrumentOut,
   LaneOut,
@@ -30,6 +34,117 @@ import type {
   SymbolResolution,
   WeeklyTrendlineBreakoutSetupOut,
 } from "@/lib/api/types";
+
+export function makeFundamentalGrowthSetup(
+  overrides: Partial<FundamentalGrowthSetupOut> = {},
+): FundamentalGrowthSetupOut {
+  return {
+    date: "2026-09-18",
+    score: 100,
+    grade: "A+",
+    scoreBreakdown: { growth: 40, quality: 35, valuation: 25 },
+    revenueGrowthPct: 24,
+    profitGrowthPct: 31,
+    revenueAccelerating: true,
+    profitAccelerating: true,
+    reportingPeriod: "Jun 2026",
+    peRatio: 22,
+    sectorPeRatio: 28,
+    pbRatio: 3,
+    sectorPbRatio: 4,
+    roaPct: 12,
+    sectorRoaPct: 9,
+    roePct: 21,
+    sectorRoePct: 16,
+    rocePct: 24,
+    sectorRocePct: 18,
+    evEbitda: 14,
+    sectorEvEbitda: 17,
+    expectation:
+      "High current fundamental strength; verify that future filings sustain growth.",
+    watchouts: [
+      "Current fundamentals are a snapshot, not a future-return forecast.",
+    ],
+    ...overrides,
+  };
+}
+
+export function makeGapUpMomentumSetup(
+  overrides: Partial<GapUpMomentumSetupOut> = {},
+): GapUpMomentumSetupOut {
+  return {
+    date: "2026-08-12",
+    rank: 1,
+    open: 510,
+    priorClose: 490,
+    openingGapPct: 4.08,
+    ...overrides,
+  };
+}
+
+export function makeAmcSetup(
+  overrides: Partial<AmcSetupOut> = {},
+): AmcSetupOut {
+  return {
+    date: "2026-08-12",
+    setupType: "EARNINGS_BREAKOUT",
+    score: 92,
+    grade: "A+",
+    verdict: "HIGH_QUALITY_CANDIDATE",
+    scoreBreakdown: {
+      relativeStrength: 20,
+      earnings: 20,
+      trend: 15,
+      volume: 15,
+      sector: 10,
+      contraction: 5,
+      entryRiskReward: 7,
+    },
+    close: 500,
+    entry: 500,
+    entrySemantics: "planned_at_latest_completed_close",
+    stopLoss: 475,
+    riskPct: 5,
+    expectedTarget: 575,
+    target2R: 550,
+    target3R: 575,
+    riskReward: 3,
+    return1mPct: 8,
+    return3mPct: 22,
+    return6mPct: 40,
+    excess1mPct: 5,
+    excess3mPct: 15,
+    excess6mPct: 28,
+    relativeStrengthPercentile: 98,
+    revenueGrowthPct: 24,
+    profitGrowthPct: 31,
+    revenueAccelerating: true,
+    profitAccelerating: true,
+    earningsPeriod: "Jun 2026",
+    industry: "Industrials",
+    industryMembers: 20,
+    industryReturn3mPct: 10,
+    industryReturn6mPct: 18,
+    stockVsIndustry3mPct: 12,
+    stockVsIndustry6mPct: 22,
+    volumeRatio: 2.1,
+    upDownVolumeRatio: 1.4,
+    rangeContractionRatio: 0.75,
+    volumeContractionRatio: 0.7,
+    atr14: 12,
+    sma50: 460,
+    sma100: 430,
+    sma200: 400,
+    prior52WeekHigh: 510,
+    marketRegime: "GREEN",
+    exposureMinPct: 80,
+    exposureMaxPct: 100,
+    minimumHoldingSessions: 5,
+    maximumHoldingSessions: 25,
+    reasons: ["Earnings breakout confirmed."],
+    ...overrides,
+  };
+}
 
 export const scanSettings: ScanSettingsOut = {
   emaLengths: [10, 20, 50, 200, 800],
@@ -138,6 +253,29 @@ export function makeEmaCrossoverSetup(
     previousSlowValue: 1408.4,
     direction: "above",
     separationPct: 0.7268,
+    ...overrides,
+  };
+}
+
+export function makeEmaClusterCrossSetup(
+  overrides: Partial<EmaClusterCrossSetupOut> = {},
+): EmaClusterCrossSetupOut {
+  return {
+    date: "2026-08-12",
+    ema20CrossDate: "2026-08-08",
+    ema50CrossDate: "2026-08-12",
+    crossGapSessions: 4,
+    signalAgeSessions: 5,
+    close: 240,
+    ema20: 232,
+    ema50: 225,
+    ema200: 220,
+    nextResistance: 252,
+    distanceToResistancePct: 5,
+    ema20VolumeChangePct: 42.5,
+    ema20VolumeRisen: true,
+    ema50VolumeChangePct: -8.25,
+    ema50VolumeRisen: false,
     ...overrides,
   };
 }

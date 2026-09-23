@@ -66,8 +66,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
     try:
         with session_scope() as session:
-            reap_stale_runs(session, settings.scan_stale_timeout_minutes)
-            SyncRunRepo(session).reap_stale_runs(settings.sync_stale_timeout_minutes)
+            # Background tasks live in this process and cannot survive a restart.
+            reap_stale_runs(session, 0)
+            SyncRunRepo(session).reap_stale_runs(0)
     except Exception:
         # A database that is down must not stop the process from starting:
         # ``/health`` is then able to report *why* nothing works.

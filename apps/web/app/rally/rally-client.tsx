@@ -30,7 +30,11 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SkeletonBlock } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/api/client";
-import { getDataStatus, listWatchlists, syncData } from "@/lib/api/endpoints";
+import {
+  getDataStatus,
+  listWatchlistSummaries,
+  syncData,
+} from "@/lib/api/endpoints";
 import type { RallyStage } from "@/lib/api/types";
 import { formatSessionDate, pluralize } from "@/lib/format";
 import { useAsync } from "@/lib/hooks/use-async";
@@ -56,7 +60,10 @@ export function RallyClient() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
-  const watchlists = useAsync((signal) => listWatchlists({ signal }), []);
+  const watchlists = useAsync(
+    (signal) => listWatchlistSummaries({ signal }),
+    [],
+  );
   const allWatchlists = watchlists.data?.watchlists ?? [];
   const selected =
     allWatchlists.find((entry) => entry.id === watchlistId) ??

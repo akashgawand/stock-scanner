@@ -1,8 +1,11 @@
 # --- Secrets ---------------------------------------------------------------
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 *.pem
+*.key
+*.p12
+*.pfx
 
 # --- Python -----------------------------------------------------------------
 .venv/
@@ -10,6 +13,7 @@ venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+pytest-cache-files-*/
 .mypy_cache/
 .ruff_cache/
 .coverage
@@ -21,20 +25,29 @@ build/
 # --- Node -------------------------------------------------------------------
 node_modules/
 .next/
+.next-*/
 out/
 coverage/
 playwright-report/
 test-results/
 .turbo/
 *.tsbuildinfo
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
 # --- Editors / OS -----------------------------------------------------------
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+Desktop.ini
+*.lnk
 
 # --- Local data -------------------------------------------------------------
+.artifacts/
 *.sqlite3
 *.db
 /tmp/

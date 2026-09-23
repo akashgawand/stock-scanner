@@ -10,21 +10,20 @@ being silently dropped or silently guessed.
 
 from __future__ import annotations
 
-import csv
-from io import StringIO
-from typing import NamedTuple
-
-import httpx
 from fastapi import APIRouter, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import SessionDep, SettingsDep
 from app.api.v1.schemas import (
     InstrumentOut,
+    PresetCatalogItem,
+    PresetCatalogResponse,
     SymbolResolution,
     WatchlistCreate,
     WatchlistListResponse,
     WatchlistOut,
+    WatchlistSummaryListResponse,
+    WatchlistSummaryOut,
     WatchlistSymbolsUpdate,
 )
 from app.core.config import Settings
@@ -38,53 +37,10 @@ from app.services.instrument_service import (
     resolve_instrument_keys,
     resolve_symbols,
 )
+from app.services.market_universe import UniverseSourceError
+from app.services.preset_refresh import OfficialPresetSource, catalog, prepare_preset, write_audit
 
 router = APIRouter(prefix="/watchlists", tags=["watchlists"])
-
-INDEX_PRESETS = {
-    "nifty500": (
-        "Nifty 500",
-        "https://www.niftyindices.com/IndexConstituent/ind_nifty500list.csv",
-    ),
-    "nifty100": (
-        "Nifty 100",
-        "https://www.niftyindices.com/IndexConstituent/ind_nifty100list.csv",
-    ),
-}
-
-NIFTY_MICROCAP_250_URL = (
-    "https://www.niftyindices.com/IndexConstituent/ind_niftymicrocap250_list.csv"
-)
-
-#: Index CSVs every bulk preset seeds from, in priority order. The order is
-#: load-bearing: the top-up below appends the rest of the master behind these,
-#: and the target size truncates the tail, so whatever is listed here is what
-#: survives a cap.
-BULK_PRESET_SEEDS: tuple[tuple[str, str], ...] = (
-    ("Nifty 500", INDEX_PRESETS["nifty500"][1]),
-    ("Nifty Microcap 250", NIFTY_MICROCAP_250_URL),
-)
-
-
-class BulkPreset(NamedTuple):
-    """A preset that seeds from indices and then fills from the master."""
-
-    name: str
-    target: int
-
-
-#: The whole-market presets. ``target`` belongs to the preset rather than to
-#: ``MAX_SYMBOLS_PER_WATCHLIST`` so that raising the global cap cannot silently
-#: turn "NSE 2000" into a five-thousand-name list under its old name.
-#:
-#: A target is a ceiling, not a promise. NSE lists roughly 3,500 cash equities
-#: in total, so ``nse5000`` fills to whatever the instrument master currently
-#: holds and grows toward its target as NSE lists more. Read ``instrumentCount``
-#: on the response for what was actually stored.
-BULK_PRESETS: dict[str, BulkPreset] = {
-    "nse2000": BulkPreset("NSE 2000", 2000),
-    "nse5000": BulkPreset("NSE 5000", 5000),
-}
 
 
 def _to_schema(resolution: ResolvedSymbol) -> SymbolResolution:
@@ -110,6 +66,7 @@ def _watchlist_out(
     return WatchlistOut(
         id=watchlist.id,
         name=watchlist.name,
+        preset_slug=watchlist.preset_slug,
         created_at=watchlist.created_at,
         updated_at=watchlist.updated_at,
         instrument_count=len(repo.instrument_keys(watchlist.id)),
@@ -160,54 +117,6 @@ def _require(session: Session, watchlist_id: int) -> Watchlist:
     return watchlist
 
 
-def _download_preset_symbols(slug: str, name: str, url: str) -> list[str]:
-    try:
-        response = httpx.get(
-            url,
-            headers={
-                "User-Agent": "Mozilla/5.0 (compatible; PurpleScanner/1.0)",
-                "Referer": "https://www.niftyindices.com/",
-            },
-            timeout=20,
-            follow_redirects=True,
-        )
-        response.raise_for_status()
-    except httpx.HTTPError as exc:
-        raise ProviderError(
-            f"Could not download {name} constituents from NSE.",
-            code=ErrorCode.PROVIDER_UNAVAILABLE,
-            details={"preset": slug, "url": url},
-        ) from exc
-
-    rows = csv.DictReader(StringIO(response.text))
-    symbols = [row.get("Symbol", "").strip().upper() for row in rows]
-    symbols = [symbol for symbol in dict.fromkeys(symbols) if symbol]
-    if not symbols:
-        raise ProviderError(
-            f"NSE returned no symbols for {name}.",
-            code=ErrorCode.PROVIDER_BAD_RESPONSE,
-            details={"preset": slug, "url": url},
-        )
-    return symbols
-
-
-def _preset_members(session: Session, slug: str) -> tuple[str, list[str], list[str]]:
-    bulk = BULK_PRESETS.get(slug.lower())
-    if bulk is not None:
-        symbols = [
-            symbol
-            for label, url in BULK_PRESET_SEEDS
-            for symbol in _download_preset_symbols(slug, label, url)
-        ]
-        return bulk.name, symbols, []
-
-    preset = INDEX_PRESETS.get(slug.lower())
-    if preset is None:
-        raise NotFoundError(f"Watchlist preset {slug!r} does not exist.", details={"preset": slug})
-    name, url = preset
-    return name, _download_preset_symbols(slug, name, url), []
-
-
 @router.post(
     "",
     response_model=WatchlistOut,
@@ -244,6 +153,59 @@ def list_watchlists(session: SessionDep) -> WatchlistListResponse:
     )
 
 
+@router.get(
+    "/summaries",
+    response_model=WatchlistSummaryListResponse,
+    summary="List watchlists without their instruments",
+)
+def list_watchlist_summaries(session: SessionDep) -> WatchlistSummaryListResponse:
+    return WatchlistSummaryListResponse(
+        watchlists=[
+            WatchlistSummaryOut(
+                id=row.id,
+                name=row.name,
+                preset_slug=row.preset_slug,
+                created_at=row.created_at,
+                updated_at=row.updated_at,
+                instrument_count=count,
+            )
+            for row, count in WatchlistRepo(session).list_summaries()
+        ]
+    )
+
+
+@router.get(
+    "/presets",
+    response_model=PresetCatalogResponse,
+    summary="List source-backed watchlist presets",
+)
+def list_preset_catalog() -> PresetCatalogResponse:
+    source = OfficialPresetSource()
+    try:
+        entries = catalog(source)
+    except UniverseSourceError as exc:
+        raise ProviderError(
+            "Could not load the NSE preset catalog.",
+            code=ErrorCode.PROVIDER_UNAVAILABLE,
+            details={"reason": str(exc)},
+        ) from exc
+    finally:
+        source.close()
+    return PresetCatalogResponse(
+        presets=[
+            PresetCatalogItem(
+                slug=item.slug,
+                name=item.name,
+                group=item.group,
+                provenance=item.provenance,
+                description=item.description,
+                price_filtered=item.price_filtered,
+            )
+            for item in entries
+        ]
+    )
+
+
 @router.post(
     "/presets/{preset}",
     response_model=WatchlistOut,
@@ -254,20 +216,52 @@ def create_preset_watchlist(
     session: SessionDep,
     settings: SettingsDep,
 ) -> WatchlistOut:
-    """Create or refresh a watchlist from NSE's official index constituent CSV."""
-    name, symbols, instrument_keys = _preset_members(session, preset)
+    """Atomically create or refresh a validated source-backed preset."""
+    slug = preset.strip().lower()
     repo = WatchlistRepo(session)
-    members, unresolved = _resolve_membership(
-        session, settings, symbols=symbols, instrument_keys=instrument_keys
-    )
-    bulk = BULK_PRESETS.get(preset.lower())
-    if bulk is not None:
-        limit = min(bulk.target, settings.max_symbols_per_watchlist)
-        extras = InstrumentRepo(session).active_nse_equity_keys()
-        members = list(dict.fromkeys([*members, *extras]))[:limit]
-    watchlist = repo.get_by_name(name) or repo.create(name)
-    repo.set_instruments(watchlist.id, members)
-    return _watchlist_out(session, watchlist, unresolved)
+    watchlist = repo.get_by_preset_slug(slug)
+    previous = tuple(repo.instruments(watchlist.id)) if watchlist else ()
+    try:
+        prepared = prepare_preset(
+            slug,
+            InstrumentRepo(session).active_nse_equities(),
+            previous_instruments=previous,
+        )
+    except UniverseSourceError as exc:
+        if "does not exist" in str(exc):
+            raise NotFoundError(
+                f"Watchlist preset {slug!r} does not exist.", details={"preset": slug}
+            ) from exc
+        raise ProviderError(
+            f"Could not build the {slug!r} watchlist preset.",
+            code=ErrorCode.PROVIDER_BAD_RESPONSE,
+            details={"preset": slug, "reason": str(exc)},
+        ) from exc
+    if len(prepared.instrument_keys) > settings.max_symbols_per_watchlist:
+        raise ValidationError(
+            f"A watchlist may hold at most {settings.max_symbols_per_watchlist} instruments; "
+            f"the preset contains {len(prepared.instrument_keys)}.",
+            details={
+                "limit": settings.max_symbols_per_watchlist,
+                "supplied": len(prepared.instrument_keys),
+            },
+        )
+    existing_name = repo.get_by_name(prepared.name)
+    if watchlist is None and existing_name is not None:
+        raise ConflictError(
+            f"A saved universe already uses the name {prepared.name!r}.",
+            details={"name": prepared.name},
+        )
+    if watchlist is None:
+        watchlist = repo.create(prepared.name, preset_slug=slug)
+    elif watchlist.name != prepared.name:
+        watchlist.name = prepared.name
+    audit_path = write_audit(prepared)
+    repo.set_instruments(watchlist.id, prepared.instrument_keys)
+    # The path is deliberately logged through the standard request log rather
+    # than added to the public contract; the artifact is local operator data.
+    _ = audit_path
+    return _watchlist_out(session, watchlist)
 
 
 @router.get("/{watchlist_id}", response_model=WatchlistOut, summary="Read one watchlist")

@@ -19,6 +19,7 @@ import {
   TableRow,
   TableScrollArea,
 } from "@/components/ui/table";
+import { buildObjectCsv, downloadCsv, tableCsvFilename } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 
 type SortValue = string | number | boolean | null | undefined;
@@ -217,6 +218,11 @@ export function EnterpriseDataTable<T>({
     setSelected(new Set());
   }
 
+  function exportRows(exportedRows: readonly T[]) {
+    if (onExport) onExport(exportedRows);
+    else downloadCsv(tableCsvFilename(label), buildObjectCsv(exportedRows));
+  }
+
   return (
     <section className={cn("space-y-3", className)} aria-label={label}>
       <TableToolbar
@@ -361,7 +367,7 @@ export function EnterpriseDataTable<T>({
         }
         selectedCount={selected.size}
         bulkActions={bulkActions?.(selectedRows, clearSelection)}
-        onExport={onExport ? () => onExport(preparedRows) : undefined}
+        onExport={() => exportRows(preparedRows)}
         exportDisabled={preparedRows.length === 0}
         actions={
           <>

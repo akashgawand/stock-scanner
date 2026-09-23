@@ -10,11 +10,15 @@ from typing import Any, Literal
 from app.core.config import ScannerSettings
 from app.core.errors import ValidationError
 from app.scans import (
+    amc,
     breakout,
     confluence,
+    ema_cluster_cross,
     ema_crossover,
     ema_pullback,
     engine,
+    fundamental_growth,
+    gap_up_momentum,
     golden_cross,
     momentum_leaders,
     rally,
@@ -61,7 +65,7 @@ class StrategyDefinition:
     #: True when the caller may run this strategy on either timeframe. Every
     #: other strategy is defined on exactly one, so its ``timeframe`` is fixed.
     timeframe_selectable: bool = False
-    fundamental_playbook: Literal["minervini", "law"] | None = None
+    fundamental_playbook: Literal["minervini", "law", "amc", "fundamental_growth"] | None = None
     supports_csv: bool = True
     whole_universe: bool = False
 
@@ -244,6 +248,23 @@ STRATEGIES: dict[StrategyId, StrategyDefinition] = {
         timeframe="day",
         timeframe_selectable=True,
     ),
+    StrategyId.EMA_CLUSTER_CROSS: StrategyDefinition(
+        id=StrategyId.EMA_CLUSTER_CROSS,
+        name="EMA 20/50 cluster cross",
+        description=(
+            "EMA 20 and EMA 50 both cross above EMA 200 within seven completed sessions; "
+            "signals remain visible for ten sessions."
+        ),
+        evaluator=ema_cluster_cross.scan_universe,
+        required_history_bars=201,
+        config={
+            "emaLengths": [20, 50, 200],
+            "pairWindowSessions": 7,
+            "lookbackSessions": 10,
+            "resistanceWindowSessions": 60,
+        },
+        lookback_sessions=10,
+    ),
     StrategyId.WEEKLY_RALLY_SETUP: StrategyDefinition(
         id=StrategyId.WEEKLY_RALLY_SETUP,
         name="Weekly rally setup",
@@ -283,6 +304,50 @@ STRATEGIES: dict[StrategyId, StrategyDefinition] = {
         config=dict(momentum_leaders.CONFIG),
         lookback_sessions=1,
         history_limit=320,
+        whole_universe=True,
+        supports_csv=False,
+    ),
+    StrategyId.ALPHA_MOMENTUM_COMPOUNDER: StrategyDefinition(
+        id=StrategyId.ALPHA_MOMENTUM_COMPOUNDER,
+        name="Alpha Momentum Compounder — AMC 100",
+        description=(
+            "Earnings-supported leaders in the selected universe ranked on momentum, trend, "
+            "volume, industry strength, contraction and asymmetric risk."
+        ),
+        evaluator=amc.scan_universe,
+        required_history_bars=253,
+        config=dict(amc.CONFIG),
+        lookback_sessions=1,
+        history_limit=320,
+        fundamental_playbook="amc",
+        whole_universe=True,
+        supports_csv=False,
+    ),
+    StrategyId.FUNDAMENTAL_GROWTH: StrategyDefinition(
+        id=StrategyId.FUNDAMENTAL_GROWTH,
+        name="Fundamental Growth Rank",
+        description=(
+            "Pure fundamental ranking of companies with growing revenue and profit, "
+            "positive capital returns, and sector-relative valuation."
+        ),
+        evaluator=fundamental_growth.scan_universe,
+        required_history_bars=1,
+        config=dict(fundamental_growth.CONFIG),
+        lookback_sessions=1,
+        history_limit=1,
+        fundamental_playbook="fundamental_growth",
+        whole_universe=True,
+        supports_csv=False,
+    ),
+    StrategyId.GAP_UP_MOMENTUM: StrategyDefinition(
+        id=StrategyId.GAP_UP_MOMENTUM,
+        name="Gap-up open",
+        description="Stocks whose latest completed session opened above the previous close.",
+        evaluator=gap_up_momentum.scan_universe,
+        required_history_bars=2,
+        config=dict(gap_up_momentum.CONFIG),
+        lookback_sessions=1,
+        history_limit=2,
         whole_universe=True,
         supports_csv=False,
     ),

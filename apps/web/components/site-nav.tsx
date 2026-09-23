@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import {
   BookOpenText,
   CalendarClock,
+  ChartNoAxesCombined,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
@@ -42,7 +43,13 @@ const LINKS = [
   { href: "/scans", label: "Results", icon: ScanSearch },
   { href: "/diagnostics", label: "Exclusion audit", icon: Stethoscope },
   { href: "/analysis", label: "Swing analyser", icon: Gauge },
+  {
+    href: "/fundamentals",
+    label: "Fundamental rank",
+    icon: ChartNoAxesCombined,
+  },
   { href: "/champion-lab", label: "Champion Lab", icon: Trophy },
+  { href: "/backtests", label: "Backtests", icon: ChartNoAxesCombined },
   { href: "/ema-crossover", label: "EMA crossover", icon: GitCompareArrows },
   { href: "/rally", label: "Rally scanner", icon: Rocket },
   { href: "/strategy-library", label: "Strategy guide", icon: BookOpenText },
@@ -53,9 +60,9 @@ const LINKS = [
 
 const NAV_GROUPS = [
   { label: "Operate", links: LINKS.slice(0, 3) },
-  { label: "Strategies", links: LINKS.slice(3, 8) },
-  { label: "Data", links: LINKS.slice(8, 10) },
-  { label: "Automate", links: LINKS.slice(10) },
+  { label: "Strategies", links: LINKS.slice(3, 10) },
+  { label: "Data", links: LINKS.slice(10, 12) },
+  { label: "Automate", links: LINKS.slice(12) },
 ] as const;
 
 const SIDEBAR_STORAGE_KEY = "purple-scanner-sidebar-collapsed";

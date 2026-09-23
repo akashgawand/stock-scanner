@@ -93,6 +93,86 @@ def test_sync_is_incremental_by_default(
     assert start == dates[-1] + timedelta(days=1)
 
 
+def test_finalized_daily_sync_batches_benchmark_then_universe(
+    client: TestClient,
+    db: Session,
+    fake_provider: FakeProvider,
+    monkeypatch,
+) -> None:
+    previous = date(2026, 9, 16)
+    today = date(2026, 9, 17)
+    finalized = datetime(2026, 9, 17, 17, 0, tzinfo=IST)
+    seed_instruments(db, [instrument_record("ACME"), instrument_record("BETA"), BENCHMARK_RECORD])
+    seed_benchmark_state(db)
+    seed_candles(db, ACME_KEY, "ACME", quiet_stock([previous]))
+    seed_candles(db, BETA_KEY, "BETA", quiet_stock([previous]))
+    seed_candles(db, BENCHMARK_KEY, BENCHMARK_SYMBOL, benchmark_series([previous]))
+    watchlist_id = _create_watchlist(client)
+    fake_provider.candles = {
+        ACME_KEY: to_normalized(ACME_KEY, "ACME", quiet_stock([today])),
+        BETA_KEY: to_normalized(BETA_KEY, "BETA", quiet_stock([today])),
+        BENCHMARK_KEY: to_normalized(BENCHMARK_KEY, BENCHMARK_SYMBOL, benchmark_series([today])),
+    }
+    monkeypatch.setattr("app.services.sync_service._now_ist", lambda now: finalized)
+
+    batch_sizes: list[int] = []
+    original = fake_provider.fetch_daily_candles_many
+
+    async def recording_batch(requests, *, max_concurrency):
+        batch_sizes.append(len(requests))
+        return await original(requests, max_concurrency=max_concurrency)
+
+    fake_provider.daily_candle_batch_size = 500
+    fake_provider.fetch_daily_candles_many = recording_batch
+
+    body = client.post("/api/v1/data/sync", json={"watchlistId": watchlist_id}).json()
+
+    assert body["failed"] == 0
+    assert body["candlesUpserted"] == 3
+    assert body["latestCompletedSession"] == today.isoformat()
+    assert batch_sizes == [1, 2]
+
+
+def test_sync_before_finalization_keeps_the_historical_path(
+    client: TestClient,
+    db: Session,
+    fake_provider: FakeProvider,
+    monkeypatch,
+) -> None:
+    previous = date(2026, 9, 16)
+    today = date(2026, 9, 17)
+    morning = datetime(2026, 9, 17, 11, 0, tzinfo=IST)
+    seed_instruments(db, [instrument_record("ACME"), BENCHMARK_RECORD])
+    seed_benchmark_state(db)
+    seed_candles(db, ACME_KEY, "ACME", quiet_stock([previous]))
+    seed_candles(db, BENCHMARK_KEY, BENCHMARK_SYMBOL, benchmark_series([previous]))
+    watchlist = client.post(
+        "/api/v1/watchlists", json={"name": "Morning", "symbols": ["ACME"]}
+    ).json()
+    fake_provider.candles = {
+        ACME_KEY: to_normalized(ACME_KEY, "ACME", quiet_stock([today])),
+        BENCHMARK_KEY: to_normalized(BENCHMARK_KEY, BENCHMARK_SYMBOL, benchmark_series([today])),
+    }
+    monkeypatch.setattr("app.services.sync_service._now_ist", lambda now: morning)
+
+    batch_sizes: list[int] = []
+    original = fake_provider.fetch_daily_candles_many
+
+    async def recording_batch(requests, *, max_concurrency):
+        batch_sizes.append(len(requests))
+        return await original(requests, max_concurrency=max_concurrency)
+
+    fake_provider.daily_candle_batch_size = 500
+    fake_provider.fetch_daily_candles_many = recording_batch
+
+    body = client.post("/api/v1/data/sync", json={"watchlistId": watchlist["id"]}).json()
+
+    assert body["failed"] == 0
+    assert body["latestCompletedSession"] == previous.isoformat()
+    assert batch_sizes == []
+    assert {call[0] for call in fake_provider.candle_calls} == {ACME_KEY, BENCHMARK_KEY}
+
+
 def test_second_watchlist_reuses_candles_synced_by_the_first(
     client: TestClient, db: Session, fake_provider: FakeProvider, monkeypatch
 ) -> None:

@@ -17,11 +17,11 @@ captured as a :class:`SyncFailure` and reported; the other symbols still sync.
 A failure is never swallowed - it comes back in :attr:`SyncOutcome.failures`
 and becomes a scan diagnostic.
 
-**Network work is concurrent, database work is not.** The provider calls run
-under an :class:`asyncio.Semaphore` bounded by ``PROVIDER_MAX_CONCURRENCY``,
-because Upstox rate-limits an account rather than a connection. The SQLAlchemy
-``Session`` is *not* thread-safe or task-safe, so nothing touches it until every
-fetch has finished; the writes then happen sequentially on the one session.
+**Network work is concurrent or provider-batched; database work is not.**
+Historical calls run under an :class:`asyncio.Semaphore` bounded by
+``PROVIDER_MAX_CONCURRENCY``. Finalized daily increments may use a provider's
+native multi-instrument endpoint. The SQLAlchemy ``Session`` is *not* task-safe,
+so fetched rows are bulk-upserted sequentially on the one session.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import IST, Settings, get_settings
 from app.core.errors import AppError, ConflictError, ErrorCode
-from app.data_providers.base import MarketDataProvider, NormalizedCandle
+from app.data_providers.base import DailyCandleRequest, MarketDataProvider, NormalizedCandle
 from app.data_providers.upstox import UpstoxProvider
 from app.db.repositories import CandleRepo, InstrumentRepo, NormalizedCandleLike, SyncRunRepo
 from app.db.session import session_scope
@@ -200,7 +200,8 @@ async def sync_instruments(
     latest_stored = candle_repo.latest_snapshots(wanted)
     finalization = parse_finalization(config.market_close_finalization_hhmm)
 
-    plans: list[tuple[str, str, date, date]] = []
+    historical_plans: list[tuple[str, str, date, date]] = []
+    incremental_plans: list[tuple[str, str, date, date]] = []
     failures: list[SyncFailure] = []
     cached = 0
     for key in wanted:
@@ -216,9 +217,11 @@ async def sync_instruments(
             )
             continue
         snapshot = latest_stored.get(key)
-        if full or snapshot is None:
+        needs_history = full or snapshot is None
+        if needs_history:
             from_date = _backfill_start(to_date, config.backfill_years)
         else:
+            assert snapshot is not None
             stored, fetched_at = snapshot
             boundary = candle_finalization(stored, timeframe, finalization)
             # Daily snapshots fetched before completion must be corrected. Weekly
@@ -231,32 +234,127 @@ async def sync_instruments(
             if from_date > to_date:
                 cached += 1
                 continue
-        plans.append((key, instrument.symbol, from_date, to_date))
+        plan = (key, instrument.symbol, from_date, to_date)
+        (historical_plans if needs_history or timeframe == "week" else incremental_plans).append(
+            plan
+        )
 
     upserted = 0
     synced = cached
     batch_size = max(1, config.provider_max_concurrency)
-    for start in range(0, len(plans), batch_size):
-        fetched = await _fetch_all(
-            provider,
-            plans[start : start + batch_size],
-            batch_size,
-            timeframe=timeframe,
-        )
+
+    def store(
+        fetched: Sequence[tuple[str, str, list[NormalizedCandle], SyncFailure | None]],
+    ) -> None:
+        nonlocal synced, upserted
+        candles_to_store: list[NormalizedCandle] = []
         for key, symbol, candles, failure in fetched:
             if failure is not None:
                 failures.append(failure)
                 continue
             synced += 1
-            for candle_start in range(0, len(candles), UPSERT_BATCH):
-                batch = cast(
-                    "Sequence[NormalizedCandleLike]",
-                    candles[candle_start : candle_start + UPSERT_BATCH],
-                )
-                upserted += candle_repo.upsert_many(batch)
+            candles_to_store.extend(candles)
             logger.info("Synced %d candles for %s (%s)", len(candles), symbol, key)
+        for candle_start in range(0, len(candles_to_store), UPSERT_BATCH):
+            batch = cast(
+                "Sequence[NormalizedCandleLike]",
+                candles_to_store[candle_start : candle_start + UPSERT_BATCH],
+            )
+            upserted += candle_repo.upsert_many(batch)
+
+    def checkpoint() -> None:
         if progress is not None:
             progress(synced, len(failures), upserted)
+
+    async def fetch_historical(plans: Sequence[tuple[str, str, date, date]]) -> None:
+        for start in range(0, len(plans), batch_size):
+            store(
+                await _fetch_all(
+                    provider,
+                    plans[start : start + batch_size],
+                    batch_size,
+                    timeframe=timeframe,
+                )
+            )
+            checkpoint()
+
+    async def fetch_daily_snapshots(plans: Sequence[tuple[str, str, date, date]]) -> None:
+        provider_batch = max(1, int(provider.daily_candle_batch_size))
+        for start in range(0, len(plans), provider_batch):
+            current = plans[start : start + provider_batch]
+            fetched = await _fetch_daily_many(
+                provider,
+                current,
+                batch_size,
+            )
+            missing_keys = {
+                key
+                for key, _symbol, candles, failure in fetched
+                if provider_batch > 1 and failure is None and not candles
+            }
+            store([item for item in fetched if item[0] not in missing_keys])
+            checkpoint()
+            if missing_keys:
+                await fetch_historical([plan for plan in current if plan[0] in missing_keys])
+
+    today_finalized = moment >= candle_finalization(to_date, "day", finalization)
+    if timeframe != "day" or full or not today_finalized:
+        await fetch_historical([*historical_plans, *incremental_plans])
+    else:
+        benchmark_plan = next(
+            (plan for plan in (*historical_plans, *incremental_plans) if plan[0] == benchmark_key),
+            None,
+        )
+        if benchmark_plan is not None:
+            benchmark_needs_history = benchmark_plan in historical_plans
+            historical_plans = [plan for plan in historical_plans if plan[0] != benchmark_key]
+            incremental_plans = [plan for plan in incremental_plans if plan[0] != benchmark_key]
+            # The quote endpoint exposes only the current and previous daily
+            # sessions. A benchmark gap spanning more than two calendar dates
+            # must use history first so it can establish the complete calendar.
+            if benchmark_needs_history or (benchmark_plan[3] - benchmark_plan[2]).days > 1:
+                await fetch_historical([benchmark_plan])
+            else:
+                benchmark_fetch = await _fetch_daily_many(provider, [benchmark_plan], batch_size)
+                # An empty quote cannot distinguish a market holiday from an
+                # omitted index quote. Confirm it with the authoritative
+                # historical endpoint before using the benchmark as calendar.
+                if (
+                    provider.daily_candle_batch_size > 1
+                    and benchmark_fetch[0][3] is None
+                    and not benchmark_fetch[0][2]
+                ):
+                    benchmark_fetch = await _fetch_all(
+                        provider,
+                        [benchmark_plan],
+                        batch_size,
+                        timeframe="day",
+                    )
+                store(benchmark_fetch)
+                checkpoint()
+
+        benchmark_failed = any(failure.instrument_key == benchmark_key for failure in failures)
+        sessions = candle_repo.load_sessions(benchmark_key)
+        completed_sessions = latest_completed_sessions(
+            sessions,
+            now_ist=moment,
+            count=len(sessions),
+            finalization=finalization,
+        )
+        completed_set = set(completed_sessions)
+        snapshot_plans: list[tuple[str, str, date, date]] = []
+        catchup_plans: list[tuple[str, str, date, date]] = []
+        for plan in incremental_plans:
+            expected = [day for day in completed_set if plan[2] <= day <= plan[3]]
+            if benchmark_failed or len(expected) > 2:
+                catchup_plans.append(plan)
+            elif expected:
+                snapshot_plans.append(plan)
+            else:
+                synced += 1
+        checkpoint()
+        await fetch_daily_snapshots(snapshot_plans)
+        await fetch_historical([*historical_plans, *catchup_plans])
     session.flush()
 
     sessions = candle_repo.load_sessions(benchmark_key)
@@ -310,6 +408,44 @@ async def _fetch_all(
             return key, symbol, list(candles), None
 
     return list(await asyncio.gather(*(one(*plan) for plan in plans)))
+
+
+async def _fetch_daily_many(
+    provider: MarketDataProvider,
+    plans: Sequence[tuple[str, str, date, date]],
+    max_concurrency: int,
+) -> list[tuple[str, str, list[NormalizedCandle], SyncFailure | None]]:
+    """Use a provider's bulk daily path while keeping the sync result contract."""
+    requests = [
+        DailyCandleRequest(
+            instrument_key=key,
+            symbol=symbol,
+            from_date=from_date,
+            to_date=to_date,
+        )
+        for key, symbol, from_date, to_date in plans
+    ]
+    try:
+        results = await provider.fetch_daily_candles_many(
+            requests,
+            max_concurrency=max_concurrency,
+        )
+    except Exception as exc:
+        return [
+            (key, symbol, [], _failure_from(exc, key, symbol))
+            for key, symbol, _from_date, _to_date in plans
+        ]
+    return [
+        (
+            result.instrument_key,
+            result.symbol,
+            list(result.candles),
+            _failure_from(result.error, result.instrument_key, result.symbol)
+            if result.error is not None
+            else None,
+        )
+        for result in results
+    ]
 
 
 async def run_sync_job(sync_id: UUID, *, provider_factory=None) -> None:

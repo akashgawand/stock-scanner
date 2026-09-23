@@ -140,25 +140,44 @@ export interface WatchlistCreate {
   symbols?: string[];
 }
 
-export type WatchlistPreset = "nifty500" | "nifty100" | "nse2000" | "nse5000";
-
 export interface WatchlistSymbolsUpdate {
   symbols?: string[];
   instrumentKeys?: string[];
 }
 
-export interface WatchlistOut {
+export interface WatchlistSummary {
   id: number;
   name: string;
+  presetSlug: string | null;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
   instrumentCount: number;
+}
+
+export interface WatchlistOut extends WatchlistSummary {
   instruments: InstrumentOut[];
   unresolved: SymbolResolution[];
 }
 
-export interface WatchlistListResponse {
-  watchlists: WatchlistOut[];
+export interface WatchlistSummaryListResponse {
+  watchlists: WatchlistSummary[];
+}
+
+export type WatchlistPresetGroup = "custom" | "broad" | "sectoral" | "industry";
+
+export type WatchlistPresetProvenance = "screened" | "official" | "derived";
+
+export interface WatchlistPreset {
+  slug: string;
+  name: string;
+  group: WatchlistPresetGroup;
+  provenance: WatchlistPresetProvenance;
+  description: string;
+  priceFiltered: boolean;
+}
+
+export interface WatchlistPresetListResponse {
+  presets: WatchlistPreset[];
 }
 
 // ---------------------------------------------------------------------------
@@ -251,9 +270,13 @@ export type StrategyId =
   | "minervini_vcp"
   | "j_law_confluence"
   | "ema_crossover"
+  | "ema_cluster_cross"
   | "weekly_rally_setup"
   | "relative_strength_breakout"
-  | "momentum_leaders";
+  | "momentum_leaders"
+  | "alpha_momentum_compounder"
+  | "fundamental_growth"
+  | "gap_up_momentum";
 
 export interface StrategyOut {
   id: StrategyId;
@@ -269,6 +292,68 @@ export interface StrategyOut {
 
 export interface StrategyListResponse {
   strategies: StrategyOut[];
+}
+
+export interface BacktestRequest {
+  watchlistId: number;
+  strategyId: StrategyId;
+  startDate: IsoDate;
+  endDate: IsoDate;
+  holdingBars: number;
+  initialCapital: number;
+}
+
+export interface BacktestTrade {
+  symbol: string;
+  instrumentKey: string;
+  signalDate: IsoDate;
+  entryDate: IsoDate;
+  exitDate: IsoDate;
+  entryPrice: number;
+  exitPrice: number;
+  returnPct: number;
+  won: boolean;
+}
+
+export interface BacktestPoint {
+  date: IsoDate;
+  value: number;
+}
+
+export interface BacktestSummary {
+  initialCapital: number;
+  endingCapital: number;
+  totalReturnPct: number;
+  benchmarkReturnPct: number;
+  signals: number;
+  wins: number;
+  losses: number;
+  winRatePct: number;
+  averageReturnPct: number;
+  medianReturnPct: number;
+  bestReturnPct: number;
+  worstReturnPct: number;
+  profitFactor: number | null;
+  maxDrawdownPct: number;
+}
+
+export interface BacktestOut {
+  strategyId: StrategyId;
+  strategyName: string;
+  watchlistId: number;
+  timeframe: "day" | "week";
+  startDate: IsoDate;
+  endDate: IsoDate;
+  holdingBars: number;
+  evaluatedSessions: number;
+  evaluatedSymbols: number;
+  technicalProxy: boolean;
+  summary: BacktestSummary;
+  equityCurve: BacktestPoint[];
+  drawdownCurve: BacktestPoint[];
+  monthlyReturns: { month: string; returnPct: number }[];
+  trades: BacktestTrade[];
+  limitations: string[];
 }
 
 /** Which way the fast average must cut the slow one to count as a crossover. */
@@ -375,6 +460,24 @@ export interface EmaCrossoverSetupOut {
   direction: CrossDirection;
   /** Fast minus slow at the crossover bar, as a percentage of the slow EMA. */
   separationPct: number;
+}
+
+export interface EmaClusterCrossSetupOut {
+  date: IsoDate;
+  ema20CrossDate: IsoDate;
+  ema50CrossDate: IsoDate;
+  crossGapSessions: number;
+  signalAgeSessions: number;
+  close: number;
+  ema20: number;
+  ema50: number;
+  ema200: number;
+  nextResistance: number | null;
+  distanceToResistancePct: number | null;
+  ema20VolumeChangePct: number | null;
+  ema20VolumeRisen: boolean | null;
+  ema50VolumeChangePct: number | null;
+  ema50VolumeRisen: boolean | null;
 }
 
 export type RallyVerdict = "RALLY_BREAKOUT_CONFIRMED" | "RALLY_SETUP_EARLY";
@@ -500,6 +603,91 @@ export interface MomentumLeaderSetupOut {
   maximumHoldingSessions: number;
 }
 
+export interface GapUpMomentumSetupOut {
+  date: IsoDate;
+  rank: number;
+  open: number;
+  priorClose: number;
+  openingGapPct: number;
+}
+
+export interface AmcSetupOut {
+  date: IsoDate;
+  setupType: "EARNINGS_BREAKOUT" | "MOMENTUM_PULLBACK";
+  score: number;
+  grade: "A+" | "A" | "B+";
+  verdict: "HIGH_QUALITY_CANDIDATE";
+  scoreBreakdown: Record<string, number>;
+  close: number;
+  entry: number;
+  entrySemantics: "planned_at_latest_completed_close";
+  stopLoss: number;
+  riskPct: number;
+  expectedTarget: number;
+  target2R: number;
+  target3R: number;
+  riskReward: number;
+  return1mPct: number;
+  return3mPct: number;
+  return6mPct: number;
+  excess1mPct: number;
+  excess3mPct: number;
+  excess6mPct: number;
+  relativeStrengthPercentile: number;
+  revenueGrowthPct: number | null;
+  profitGrowthPct: number | null;
+  revenueAccelerating: boolean | null;
+  profitAccelerating: boolean | null;
+  earningsPeriod: string | null;
+  industry: string;
+  industryMembers: number;
+  industryReturn3mPct: number;
+  industryReturn6mPct: number;
+  stockVsIndustry3mPct: number;
+  stockVsIndustry6mPct: number;
+  volumeRatio: number;
+  upDownVolumeRatio: number;
+  rangeContractionRatio: number;
+  volumeContractionRatio: number;
+  atr14: number;
+  sma50: number;
+  sma100: number;
+  sma200: number;
+  prior52WeekHigh: number;
+  marketRegime: "GREEN" | "YELLOW" | "RED";
+  exposureMinPct: number;
+  exposureMaxPct: number;
+  minimumHoldingSessions: number;
+  maximumHoldingSessions: number;
+  reasons: string[];
+}
+
+export interface FundamentalGrowthSetupOut {
+  date: IsoDate;
+  score: number;
+  grade: "A+" | "A" | "B";
+  scoreBreakdown: Record<string, number>;
+  revenueGrowthPct: number;
+  profitGrowthPct: number;
+  revenueAccelerating: boolean | null;
+  profitAccelerating: boolean | null;
+  reportingPeriod: string;
+  peRatio: number;
+  sectorPeRatio: number;
+  pbRatio: number;
+  sectorPbRatio: number;
+  roaPct: number;
+  sectorRoaPct: number;
+  roePct: number;
+  sectorRoePct: number;
+  rocePct: number;
+  sectorRocePct: number;
+  evEbitda: number;
+  sectorEvEbitda: number;
+  expectation: string;
+  watchouts: string[];
+}
+
 export interface BreakoutSetupOut {
   date: IsoDate;
   high: number;
@@ -576,13 +764,17 @@ export type StrategySetupOut =
   | SetupOut
   | GoldenCrossSetupOut
   | EmaCrossoverSetupOut
+  | EmaClusterCrossSetupOut
   | EmaPullbackSetupOut
   | BreakoutSetupOut
   | WeeklyTrendlineBreakoutSetupOut
   | SwingConfluenceSetupOut
   | RallySetupOut
   | RelativeStrengthBreakoutSetupOut
-  | MomentumLeaderSetupOut;
+  | MomentumLeaderSetupOut
+  | GapUpMomentumSetupOut
+  | AmcSetupOut
+  | FundamentalGrowthSetupOut;
 
 export interface MatchOut {
   instrumentKey: string;

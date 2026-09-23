@@ -29,7 +29,7 @@ import { SkeletonBlock } from "@/components/ui/skeleton";
 import {
   getAuthStatus,
   getDataStatus,
-  listWatchlists,
+  listWatchlistSummaries,
 } from "@/lib/api/endpoints";
 import type { DataStatusResponse, StrategyId } from "@/lib/api/types";
 import { formatSessionDate, pluralize } from "@/lib/format";
@@ -37,7 +37,7 @@ import { useAsync } from "@/lib/hooks/use-async";
 import { useScanRunner } from "@/lib/hooks/use-scan-runner";
 import { useSelectedWatchlist } from "@/lib/hooks/use-selected-watchlist";
 
-type PlaybookId = "luk" | "kell" | "minervini" | "law";
+type PlaybookId = "luk" | "kell" | "minervini" | "law" | "amc";
 type Timeframe = "day" | "week";
 
 interface Requirement {
@@ -55,6 +55,7 @@ interface Playbook {
     | "weekly_rally_setup"
     | "minervini_vcp"
     | "j_law_confluence"
+    | "alpha_momentum_compounder"
   >;
   thesis: string;
   rules: readonly string[];
@@ -63,6 +64,22 @@ interface Playbook {
 }
 
 export const PLAYBOOKS: readonly Playbook[] = [
+  {
+    id: "amc",
+    trader: "AMC 100 system",
+    name: "Alpha Momentum Compounder",
+    strategyId: "alpha_momentum_compounder",
+    thesis:
+      "Rank earnings-supported leaders from the selected watchlist only after price, volume and risk confirm an entry.",
+    rules: [
+      "Revenue or profit growth supplies the current fundamental catalyst.",
+      "Relative strength, trend, volume and industry leadership build the 100-point score.",
+      "A confirmed breakout or EMA 10/20 reclaim must leave at least 1.8R with no more than 7% risk.",
+    ],
+    requirements: [{ timeframe: "day", bars: 253 }],
+    proxyNote:
+      "Uses the selected watchlist, seeded industry memberships, stored daily candles and current Upstox income history. Scores of 80 or higher are returned.",
+  },
   {
     id: "luk",
     trader: "Martin Luk inspired",
@@ -145,7 +162,10 @@ export function ChampionLabClient() {
   const [playbookId, setPlaybookId] = useState<PlaybookId>("luk");
 
   const auth = useAsync((signal) => getAuthStatus({ signal }), []);
-  const watchlists = useAsync((signal) => listWatchlists({ signal }), []);
+  const watchlists = useAsync(
+    (signal) => listWatchlistSummaries({ signal }),
+    [],
+  );
   const allWatchlists = watchlists.data?.watchlists ?? [];
   const selectedWatchlist =
     allWatchlists.find((item) => item.id === watchlistId) ??
@@ -174,7 +194,8 @@ export function ChampionLabClient() {
     PLAYBOOKS.find((item) => item.id === playbookId) ?? DEFAULT_PLAYBOOK;
   const requiresFundamentals =
     playbook.strategyId === "minervini_vcp" ||
-    playbook.strategyId === "j_law_confluence";
+    playbook.strategyId === "j_law_confluence" ||
+    playbook.strategyId === "alpha_momentum_compounder";
   const providerReady = !requiresFundamentals || auth.data?.connected === true;
   const refreshing =
     dailyStatus.loading || weeklyStatus.loading || auth.loading;
@@ -294,11 +315,11 @@ export function ChampionLabClient() {
               exact rules available to the scan engine.
             </p>
           </div>
-          <Badge variant="outline">4 registered playbooks</Badge>
+          <Badge variant="outline">5 registered playbooks</Badge>
         </div>
 
         <div
-          className="grid grid-cols-1 overflow-hidden rounded-lg border border-border bg-card sm:grid-cols-2 xl:grid-cols-4"
+          className="grid grid-cols-1 overflow-hidden rounded-lg border border-border bg-card sm:grid-cols-2 xl:grid-cols-5"
           role="radiogroup"
           aria-label="Trader-inspired playbook"
         >

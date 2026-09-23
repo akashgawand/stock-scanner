@@ -322,3 +322,51 @@ This is a research strategy with independent paper replays, **not a validated
 portfolio backtest or a demonstrated improvement in profits**. Corporate-action
 adjustment verification, point-in-time constituents and net out-of-sample
 performance comparisons remain necessary before claiming an edge.
+
+## 12. Gap-up momentum implementation
+
+The daily `gap_up_momentum` scan is intentionally a simple opening-gap list. A
+stock matches when its latest completed session opened strictly above the
+previous completed session's close. Matches are ranked by that percentage gap.
+There are no price, liquidity, volume, trend, market, gap-hold, score or risk
+filters.
+
+The included read-only evaluator reports subsequent 3- and 5-session movement
+from the signal open. Those observations do not establish an executable fill
+or predictive edge; daily bars cannot prove intraday execution, and provider
+adjustment policy remains subject to the limitations in `DATA_NOTES.md`.
+
+## 13. Fundamental Growth Rank
+
+The separate `fundamental_growth` strategy combines three fundamental
+questions instead of pretending one ratio predicts a trade:
+
+1. **Is the business improving?** Latest reported revenue and net profit must
+   both have positive period-over-period growth. Growth contributes up to 40
+   points, including acceleration bonuses for both series.
+2. **Is profitability healthy?** ROA, ROE and ROCE must all be positive. ROE,
+   ROCE and ROA earn quality points when they meet or exceed the provider's
+   sector benchmark. This is consistent with the profitability/growth/safety
+   framing in [Quality Minus Junk](https://research.cbs.dk/files/60211462/lasse_heje_pedersen_et_al_quality_minus_junk_publishersversion.pdf)
+   and the high-ROE/low-leverage/stable-growth approach documented in the
+   [Nifty200 Quality 30 methodology](https://www.niftyindices.com/Methodology/Method_NIFTY200_Quality30.pdf).
+3. **Is valuation reasonable relative to the sector?** P/E, P/B and EV/EBITDA
+   are compared with the provider's current sector benchmarks. This is context,
+   not a forecast or a blanket rule that lower multiples are always better.
+
+The final 100-point score reserves 40 points for growth, 35 for quality and 25
+for valuation. P/E, P/B and EV/EBITDA receive points when positive and no higher
+than their sector benchmark. A premium valuation is not an automatic veto;
+users can set a stricter maximum P/E in the result table. All company and sector
+values come from the current [Upstox Key Ratios API](https://upstox.com/developer/api-documentation/get-key-ratios/),
+while reported growth comes from the [Upstox Income Statement API](https://upstox.com/developer/api-documentation/get-income-statement/).
+
+Rows are ordered by total score and ROCE. No price, momentum, volume, entry,
+stop or target contributes to eligibility or ranking. This ranks the strength
+of currently observed evidence; it is not a probability or a forecast of the
+most profitable stock. Fundamentals are current snapshots rather than
+point-in-time historical records, so this strategy cannot be honestly backtested
+until publication-dated fundamental history is stored. Follow
+the general [SEBI investor guidance](https://investor.sebi.gov.in/investment-thingsbeforeinv.html):
+past performance does not guarantee future returns, and risk controls and
+diversification still matter.

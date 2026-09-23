@@ -5,6 +5,7 @@ import { PLAYBOOKS } from "./champion-lab-client";
 describe("Champion Lab playbooks", () => {
   it("maps each trader translation to an existing scan engine", () => {
     expect(PLAYBOOKS.map(({ id, strategyId }) => [id, strategyId])).toEqual([
+      ["amc", "alpha_momentum_compounder"],
       ["luk", "daily_ema_pullback"],
       ["kell", "weekly_rally_setup"],
       ["minervini", "minervini_vcp"],

@@ -7,6 +7,8 @@ Import from here so callers never depend on a provider module directly.
 from __future__ import annotations
 
 from app.data_providers.base import (
+    DailyCandleRequest,
+    DailyCandleResult,
     InstrumentRecord,
     MarketDataProvider,
     NormalizedCandle,
@@ -39,6 +41,8 @@ __all__ = [
     "NSE_INDEX_SEGMENT",
     "CsvParseResult",
     "CsvProvider",
+    "DailyCandleRequest",
+    "DailyCandleResult",
     "InstrumentRecord",
     "MarketDataProvider",
     "NormalizedCandle",

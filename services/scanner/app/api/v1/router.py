@@ -13,6 +13,7 @@ from fastapi import APIRouter
 from app.api.v1.routes import (
     analysis,
     auth,
+    backtests,
     data,
     instruments,
     scans,
@@ -28,6 +29,7 @@ api_router.include_router(watchlists.router)
 api_router.include_router(data.router)
 api_router.include_router(strategies.router)
 api_router.include_router(scans.router)
+api_router.include_router(backtests.router)
 api_router.include_router(analysis.router)
 api_router.include_router(schedule.router)
 
